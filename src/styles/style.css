@@ -406,6 +406,13 @@ h3 {
     padding-block: var(--section-gap-s);
 }
 
+#linimasa,
+#dokumentasi,
+#tentang,
+#kontak {
+    scroll-margin-top: var(--space-3xl);
+}
+
 .section-head {
     display: flex;
     flex-wrap: wrap;

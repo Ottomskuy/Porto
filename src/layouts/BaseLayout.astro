@@ -36,12 +36,12 @@ const isGaleri = pathname === '/galeri';
 
 	<header class="site-nav">
 		<div class="container site-nav__inner">
-			<a class="site-nav__brand" href={isHome ? '#top' : '/'}>Erlangga Tirtamadani</a>
+			<a class="site-nav__brand" href="/">Erlangga Tirtamadani</a>
 			<nav class="site-nav__links" aria-label="Navigasi utama">
-				<a href={isHome ? '#linimasa' : '/#linimasa'}>Linimasa</a>
+				<a href="/#linimasa">Linimasa</a>
 				<a href="/galeri" aria-current={isGaleri ? 'page' : undefined}>Galeri Lengkap</a>
-				<a href={isHome ? '#tentang' : '/#tentang'}>Tentang</a>
-				<a class="site-nav__pill" href={isHome ? '#kontak' : '/#kontak'}>Kontak</a>
+				<a href="/#tentang">Tentang</a>
+				<a class="site-nav__pill" href="/#kontak">Kontak</a>
 				<button type="button" class="pill-btn mode-toggle" id="mode-toggle" aria-pressed="false">Mode Terang</button>
 			</nav>
 		</div>
@@ -105,8 +105,8 @@ const isGaleri = pathname === '/galeri';
 					const hTarget = document.getElementById(window.location.hash.slice(1));
 					if (hTarget) hTarget.scrollIntoView();
 				}
-				if (window.location.pathname !== '/' || window.location.search || window.location.hash) {
-					window.history.replaceState({}, document.title, '/');
+				if (window.location.pathname !== '/' || window.location.search) {
+					window.history.replaceState({}, document.title, '/' + window.location.hash);
 				}
 			}
 		});

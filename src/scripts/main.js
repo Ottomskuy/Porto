@@ -183,19 +183,63 @@ if (lightboxClose && lightbox) {
     });
 }
 
-document.querySelectorAll('a[href^="#"]').forEach((link) => {
-    link.addEventListener('click', (e) => {
-        const id = (link.getAttribute('href') || '').slice(1);
-        const target = id ? document.getElementById(id) : null;
-        if (!target) return;
-        e.preventDefault();
-        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
-    });
+function normalizePath(pathname) {
+    const stripped = pathname.replace(/\/+$/, '');
+    return stripped || '/';
+}
+
+function revealTargetSection(target) {
+    if (!target) return;
+    const scope = target.closest('.section') || target;
+    if (scope.matches('[data-reveal]')) scope.classList.add('is-in');
+    scope.querySelectorAll('[data-reveal]').forEach((el) => el.classList.add('is-in'));
+    if (target.matches('[data-reveal]')) target.classList.add('is-in');
+    target.querySelectorAll('[data-reveal]').forEach((el) => el.classList.add('is-in'));
+}
+
+function scrollToHashTarget(hash, behavior) {
+    if (!hash) return false;
+    let id;
+    try {
+        id = decodeURIComponent(hash.slice(1));
+    } catch {
+        id = hash.slice(1);
+    }
+    const target = id ? document.getElementById(id) : null;
+    if (!target) return false;
+    revealTargetSection(target);
+    target.scrollIntoView({ behavior });
+    return true;
+}
+
+if (window.location.hash) {
+    scrollToHashTarget(window.location.hash, 'auto');
+}
+
+window.addEventListener('load', () => {
+    if (window.location.hash) {
+        scrollToHashTarget(window.location.hash, 'auto');
+    }
+});
+
+window.addEventListener('hashchange', () => {
+    if (window.location.hash) {
+        scrollToHashTarget(window.location.hash, 'auto');
+    }
 });
 
 window.addEventListener('pageshow', () => {
     document.documentElement.classList.remove('is-leaving');
+    if (window.location.hash) {
+        let id;
+        try {
+            id = decodeURIComponent(window.location.hash.slice(1));
+        } catch {
+            id = window.location.hash.slice(1);
+        }
+        const target = id ? document.getElementById(id) : null;
+        if (target) revealTargetSection(target);
+    }
     document.querySelectorAll('[data-reveal]:not(.is-in)').forEach((el) => {
         if (el.getBoundingClientRect().top < window.innerHeight) {
             el.classList.add('is-in');
@@ -220,16 +264,24 @@ const supportsCrossDocVT =
     typeof CSS !== 'undefined' &&
     CSS.supports('view-transition-name', 'page-main');
 
+const isGalleryPage = Boolean(document.querySelector('.gallery-page-enter'));
+
 document.querySelectorAll('a[href]').forEach((link) => {
     link.addEventListener('click', (e) => {
         if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         if (link.target === '_blank' || link.hasAttribute('download')) return;
 
         const rawHref = link.getAttribute('href') || '';
-        if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('mailto:') || rawHref.startsWith('tel:') || rawHref.startsWith('javascript:')) return;
+        if (!rawHref || rawHref.startsWith('mailto:') || rawHref.startsWith('tel:') || rawHref.startsWith('javascript:')) return;
 
         const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (reduced || supportsCrossDocVT) return;
+
+        if (rawHref.startsWith('#')) {
+            if (scrollToHashTarget(rawHref, reduced ? 'auto' : 'smooth')) {
+                e.preventDefault();
+            }
+            return;
+        }
 
         let url;
         try {
@@ -238,7 +290,34 @@ document.querySelectorAll('a[href]').forEach((link) => {
             return;
         }
         if (url.origin !== window.location.origin) return;
-        if (url.pathname === window.location.pathname && url.search === window.location.search && url.hash) return;
+
+        const currentLogicalPath = isGalleryPage ? '/galeri' : normalizePath(window.location.pathname);
+        const targetPath = normalizePath(url.pathname);
+        const isSameLogicalPage = targetPath === currentLogicalPath && url.search === window.location.search;
+
+        if (isSameLogicalPage) {
+            if (url.hash) {
+                if (scrollToHashTarget(url.hash, reduced ? 'auto' : 'smooth')) {
+                    e.preventDefault();
+                    const nextUrl = targetPath + url.hash;
+                    if (window.location.pathname + window.location.hash !== nextUrl) {
+                        window.history.pushState(null, '', nextUrl);
+                    }
+                }
+                return;
+            }
+            if (targetPath === '/') {
+                e.preventDefault();
+                window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+                if (window.location.pathname !== '/' || window.location.hash) {
+                    window.history.pushState(null, '', '/');
+                }
+                return;
+            }
+            return;
+        }
+
+        if (reduced || supportsCrossDocVT) return;
 
         e.preventDefault();
         document.documentElement.classList.add('is-leaving');
