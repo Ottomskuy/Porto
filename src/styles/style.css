@@ -243,7 +243,7 @@ html.theme-transition *::after {
 }
 
 .site-nav__icon-link:active {
-    transform: scale(0.96);
+    transform: scale(0.97);
 }
 
 .site-nav__icon-link.is-active,
@@ -332,7 +332,7 @@ h3 {
 }
 
 .btn:active {
-    transform: translateY(1px);
+    transform: scale(0.97);
 }
 
 .btn:disabled {
@@ -525,7 +525,7 @@ h3 {
 }
 
 .pill-btn:active {
-    transform: translateY(1px);
+    transform: scale(0.97);
 }
 
 .pill-btn:disabled {
@@ -842,12 +842,16 @@ h3 {
     box-shadow: inset 0 0 0 1px var(--color-rule);
     font: 500 var(--text-sm)/1 var(--font-body);
     cursor: pointer;
-    transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
 }
 
 .copy-btn:hover {
     color: var(--color-ink);
     box-shadow: inset 0 0 0 1px var(--color-ink-2);
+}
+
+.copy-btn:active {
+    transform: scale(0.97);
 }
 
 .copy-btn[data-state="copied"] {
@@ -1279,7 +1283,7 @@ h3 {
     }
 
     .mobile-dock__link:active {
-        transform: scale(0.96);
+        transform: scale(0.97);
     }
 
     .mobile-dock__link.is-active {
@@ -1345,6 +1349,14 @@ h3 {
     }
 
     .photo-card:hover {
+        transform: none;
+    }
+
+    .btn:active,
+    .pill-btn:active,
+    .copy-btn:active,
+    .site-nav__icon-link:active,
+    .mobile-dock__link:active {
         transform: none;
     }
 }
