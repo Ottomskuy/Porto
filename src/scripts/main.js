@@ -11,23 +11,31 @@ function syncModeButton() {
     } else {
         modeToggle.textContent = nextLabel;
     }
+    modeToggle.dataset.tooltip = nextLabel;
     modeToggle.setAttribute('aria-pressed', String(isLight));
     modeToggle.setAttribute('aria-label', isLight ? 'Ganti ke mode gelap' : 'Ganti ke mode terang');
 }
 syncModeButton();
 
-let themeTimer;
+let themeTransitionTimer;
 if (modeToggle) {
     modeToggle.addEventListener('click', () => {
-        clearTimeout(themeTimer);
-        document.documentElement.classList.add('theme-transition');
+        clearTimeout(themeTransitionTimer);
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reduced) {
+            document.documentElement.classList.remove('theme-transition');
+        } else {
+            document.documentElement.classList.add('theme-transition');
+        }
         const next = document.documentElement.dataset.mode === 'light' ? 'dark' : 'light';
         document.documentElement.dataset.mode = next;
         localStorage.setItem('porto-mode', next);
         syncModeButton();
-        themeTimer = setTimeout(() => {
-            document.documentElement.classList.remove('theme-transition');
-        }, 450);
+        if (!reduced) {
+            themeTransitionTimer = setTimeout(() => {
+                document.documentElement.classList.remove('theme-transition');
+            }, 350);
+        }
     });
 }
 
@@ -327,22 +335,29 @@ const supportsCrossDocVT =
 
 const isHome = document.body.dataset.page === 'home';
 const dockLinks = document.querySelectorAll('.mobile-dock__link[data-dock]');
+const desktopNavLinks = document.querySelectorAll('.site-nav__icon-link[data-nav]');
 
 function setActiveDock(key) {
     dockLinks.forEach((link) => {
         link.classList.toggle('is-active', link.dataset.dock === key);
     });
+    desktopNavLinks.forEach((link) => {
+        link.classList.toggle('is-active', link.dataset.nav === key);
+    });
 }
 
 function syncDockByScroll() {
-    if (!isHome || !dockLinks.length) return;
+    if (!isHome || (!dockLinks.length && !desktopNavLinks.length)) return;
     const linimasaEl = document.getElementById('linimasa');
-    const kontakEl = document.getElementById('kontak') || document.getElementById('tentang');
+    const tentangEl = document.getElementById('tentang');
+    const kontakEl = document.getElementById('kontak');
     const nearBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 40;
     const threshold = window.innerHeight * 0.45;
 
     if (nearBottom || (kontakEl && kontakEl.getBoundingClientRect().top <= threshold)) {
         setActiveDock('kontak');
+    } else if (tentangEl && tentangEl.getBoundingClientRect().top <= threshold) {
+        setActiveDock('tentang');
     } else if (linimasaEl && linimasaEl.getBoundingClientRect().top <= threshold) {
         setActiveDock('linimasa');
     } else {
@@ -350,11 +365,13 @@ function syncDockByScroll() {
     }
 }
 
-if (dockLinks.length) {
+if (dockLinks.length || desktopNavLinks.length) {
     if (!isHome) {
         setActiveDock('galeri');
-    } else if (initialHash === '#kontak' || initialHash === '#tentang') {
+    } else if (initialHash === '#kontak') {
         setActiveDock('kontak');
+    } else if (initialHash === '#tentang') {
+        setActiveDock('tentang');
     } else if (initialHash === '#linimasa') {
         setActiveDock('linimasa');
     } else {
@@ -416,7 +433,8 @@ document.querySelectorAll('a[href]').forEach((link) => {
             if (scrollToHashTarget(url.hash, reduced ? 'auto' : 'smooth')) {
                 e.preventDefault();
                 if (url.hash === '#linimasa') setActiveDock('linimasa');
-                if (url.hash === '#kontak' || url.hash === '#tentang') setActiveDock('kontak');
+                if (url.hash === '#tentang') setActiveDock('tentang');
+                if (url.hash === '#kontak') setActiveDock('kontak');
             }
             return;
         }
