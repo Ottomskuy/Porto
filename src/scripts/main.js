@@ -1,11 +1,18 @@
 document.documentElement.classList.add('js');
 
 const modeToggle = document.getElementById('mode-toggle');
+const modeLabel = modeToggle?.querySelector('[data-mode-label]');
 function syncModeButton() {
     if (!modeToggle) return;
     const isLight = document.documentElement.dataset.mode === 'light';
-    modeToggle.textContent = isLight ? 'Mode Gelap' : 'Mode Terang';
+    const nextLabel = isLight ? 'Mode Gelap' : 'Mode Terang';
+    if (modeLabel) {
+        modeLabel.textContent = nextLabel;
+    } else {
+        modeToggle.textContent = nextLabel;
+    }
     modeToggle.setAttribute('aria-pressed', String(isLight));
+    modeToggle.setAttribute('aria-label', isLight ? 'Ganti ke mode gelap' : 'Ganti ke mode terang');
 }
 syncModeButton();
 
@@ -183,6 +190,57 @@ if (lightboxClose && lightbox) {
     });
 }
 
+if (lightboxMedia) {
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let isTouchTracking = false;
+
+    lightboxMedia.addEventListener(
+        'touchstart',
+        (e) => {
+            if (!e.touches || e.touches.length !== 1) {
+                isTouchTracking = false;
+                return;
+            }
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+            isTouchTracking = true;
+        },
+        { passive: true }
+    );
+
+    lightboxMedia.addEventListener(
+        'touchmove',
+        (e) => {
+            if (!isTouchTracking || !e.touches || e.touches.length !== 1) return;
+            const dx = e.touches[0].clientX - touchStartX;
+            const dy = e.touches[0].clientY - touchStartY;
+            if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 10) {
+                e.preventDefault();
+            }
+        },
+        { passive: false }
+    );
+
+    lightboxMedia.addEventListener(
+        'touchend',
+        (e) => {
+            if (!isTouchTracking || !e.changedTouches || !e.changedTouches.length) return;
+            isTouchTracking = false;
+            const deltaX = e.changedTouches[0].clientX - touchStartX;
+            const deltaY = e.changedTouches[0].clientY - touchStartY;
+            if (Math.abs(deltaX) > 50 && Math.abs(deltaX) > Math.abs(deltaY)) {
+                if (deltaX < -50) {
+                    renderLightbox(activePhotoIndex + 1);
+                } else {
+                    renderLightbox(activePhotoIndex - 1);
+                }
+            }
+        },
+        { passive: true }
+    );
+}
+
 function normalizePath(pathname) {
     const stripped = pathname.replace(/\/+$/, '');
     return stripped || '/';
@@ -268,6 +326,54 @@ const supportsCrossDocVT =
     CSS.supports('view-transition-name', 'page-main');
 
 const isHome = document.body.dataset.page === 'home';
+const dockLinks = document.querySelectorAll('.mobile-dock__link[data-dock]');
+
+function setActiveDock(key) {
+    dockLinks.forEach((link) => {
+        link.classList.toggle('is-active', link.dataset.dock === key);
+    });
+}
+
+function syncDockByScroll() {
+    if (!isHome || !dockLinks.length) return;
+    const linimasaEl = document.getElementById('linimasa');
+    const kontakEl = document.getElementById('kontak') || document.getElementById('tentang');
+    const nearBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 40;
+    const threshold = window.innerHeight * 0.45;
+
+    if (nearBottom || (kontakEl && kontakEl.getBoundingClientRect().top <= threshold)) {
+        setActiveDock('kontak');
+    } else if (linimasaEl && linimasaEl.getBoundingClientRect().top <= threshold) {
+        setActiveDock('linimasa');
+    } else {
+        setActiveDock('home');
+    }
+}
+
+if (dockLinks.length) {
+    if (!isHome) {
+        setActiveDock('galeri');
+    } else if (initialHash === '#kontak' || initialHash === '#tentang') {
+        setActiveDock('kontak');
+    } else if (initialHash === '#linimasa') {
+        setActiveDock('linimasa');
+    } else {
+        syncDockByScroll();
+    }
+
+    let dockRaf = 0;
+    window.addEventListener(
+        'scroll',
+        () => {
+            if (!isHome || dockRaf) return;
+            dockRaf = requestAnimationFrame(() => {
+                dockRaf = 0;
+                syncDockByScroll();
+            });
+        },
+        { passive: true }
+    );
+}
 
 document.querySelectorAll('a[href]').forEach((link) => {
     link.addEventListener('click', (e) => {
@@ -309,6 +415,8 @@ document.querySelectorAll('a[href]').forEach((link) => {
             }
             if (scrollToHashTarget(url.hash, reduced ? 'auto' : 'smooth')) {
                 e.preventDefault();
+                if (url.hash === '#linimasa') setActiveDock('linimasa');
+                if (url.hash === '#kontak' || url.hash === '#tentang') setActiveDock('kontak');
             }
             return;
         }
@@ -317,6 +425,7 @@ document.querySelectorAll('a[href]').forEach((link) => {
             if (isHome) {
                 e.preventDefault();
                 window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+                setActiveDock('home');
                 return;
             }
             window.history.replaceState(null, '', '/galeri');
