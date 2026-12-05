@@ -100,14 +100,19 @@ const isGaleri = pathname === '/galeri';
 
 	<script is:inline>
 		window.addEventListener('load', () => {
-			if (window.location.hostname === 'eng-tirta.vercel.app') {
-				if (window.location.hash) {
-					const hTarget = document.getElementById(window.location.hash.slice(1));
-					if (hTarget) hTarget.scrollIntoView();
+			if (!window.location.search) return;
+			const params = new URLSearchParams(window.location.search);
+			let changed = false;
+			for (const key of Array.from(params.keys())) {
+				if (key.startsWith('utm_')) {
+					params.delete(key);
+					changed = true;
 				}
-				if (window.location.pathname !== '/' || window.location.search) {
-					window.history.replaceState({}, document.title, '/' + window.location.hash);
-				}
+			}
+			if (changed) {
+				const qs = params.toString();
+				const nextUrl = window.location.pathname + (qs ? '?' + qs : '') + window.location.hash;
+				window.history.replaceState({}, document.title, nextUrl);
 			}
 		});
 	</script>

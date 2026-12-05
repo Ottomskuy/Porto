@@ -197,15 +197,19 @@ function revealTargetSection(target) {
     target.querySelectorAll('[data-reveal]').forEach((el) => el.classList.add('is-in'));
 }
 
-function scrollToHashTarget(hash, behavior) {
-    if (!hash) return false;
+function getHashTarget(hash) {
+    if (!hash || hash === '#') return null;
     let id;
     try {
         id = decodeURIComponent(hash.slice(1));
     } catch {
         id = hash.slice(1);
     }
-    const target = id ? document.getElementById(id) : null;
+    return id ? document.getElementById(id) : null;
+}
+
+function scrollToHashTarget(hash, behavior) {
+    const target = getHashTarget(hash);
     if (!target) return false;
     revealTargetSection(target);
     target.scrollIntoView({ behavior });
@@ -231,14 +235,7 @@ window.addEventListener('hashchange', () => {
 window.addEventListener('pageshow', () => {
     document.documentElement.classList.remove('is-leaving');
     if (window.location.hash) {
-        let id;
-        try {
-            id = decodeURIComponent(window.location.hash.slice(1));
-        } catch {
-            id = window.location.hash.slice(1);
-        }
-        const target = id ? document.getElementById(id) : null;
-        if (target) revealTargetSection(target);
+        revealTargetSection(getHashTarget(window.location.hash));
     }
     document.querySelectorAll('[data-reveal]:not(.is-in)').forEach((el) => {
         if (el.getBoundingClientRect().top < window.innerHeight) {
@@ -293,26 +290,27 @@ document.querySelectorAll('a[href]').forEach((link) => {
 
         const currentLogicalPath = isGalleryPage ? '/galeri' : normalizePath(window.location.pathname);
         const targetPath = normalizePath(url.pathname);
-        const isSameLogicalPage = targetPath === currentLogicalPath && url.search === window.location.search;
+        const isSamePath = targetPath === normalizePath(window.location.pathname) && targetPath === currentLogicalPath && url.search === window.location.search;
 
-        if (isSameLogicalPage) {
-            if (url.hash) {
-                if (scrollToHashTarget(url.hash, reduced ? 'auto' : 'smooth')) {
-                    e.preventDefault();
-                    const nextUrl = targetPath + url.hash;
-                    if (window.location.pathname + window.location.hash !== nextUrl) {
-                        window.history.pushState(null, '', nextUrl);
-                    }
+        if (isSamePath && url.hash) {
+            const target = getHashTarget(url.hash);
+            if (target) {
+                e.preventDefault();
+                revealTargetSection(target);
+                target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
+                const nextUrl = targetPath + url.hash;
+                if (window.location.pathname + window.location.hash !== nextUrl) {
+                    window.history.pushState(null, '', nextUrl);
                 }
                 return;
             }
-            if (targetPath === '/') {
-                e.preventDefault();
-                window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
-                if (window.location.pathname !== '/' || window.location.hash) {
-                    window.history.pushState(null, '', '/');
-                }
-                return;
+        }
+
+        if (isSamePath && !url.hash && targetPath === '/' && document.getElementById('top')) {
+            e.preventDefault();
+            window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+            if (window.location.pathname !== '/' || window.location.hash) {
+                window.history.pushState(null, '', '/');
             }
             return;
         }
@@ -322,7 +320,7 @@ document.querySelectorAll('a[href]').forEach((link) => {
         e.preventDefault();
         document.documentElement.classList.add('is-leaving');
         setTimeout(() => {
-            window.location.href = link.href;
+            window.location.href = url.href;
         }, 220);
     });
 });
