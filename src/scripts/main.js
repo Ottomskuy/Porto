@@ -216,26 +216,32 @@ function scrollToHashTarget(hash, behavior) {
     return true;
 }
 
-if (window.location.hash) {
-    scrollToHashTarget(window.location.hash, 'auto');
+const initialHash = window.location.hash;
+const initialTarget = getHashTarget(initialHash);
+
+if (initialTarget) {
+    revealTargetSection(initialTarget);
+    initialTarget.scrollIntoView({ behavior: 'auto' });
+}
+
+if (window.location.protocol.startsWith('http') && (window.location.pathname !== '/' || window.location.search || window.location.hash)) {
+    window.history.replaceState(null, '', '/');
 }
 
 window.addEventListener('load', () => {
-    if (window.location.hash) {
-        scrollToHashTarget(window.location.hash, 'auto');
+    if (initialTarget) {
+        revealTargetSection(initialTarget);
+        initialTarget.scrollIntoView({ behavior: 'auto' });
     }
-});
-
-window.addEventListener('hashchange', () => {
-    if (window.location.hash) {
-        scrollToHashTarget(window.location.hash, 'auto');
+    if (window.location.protocol.startsWith('http') && (window.location.pathname !== '/' || window.location.search || window.location.hash)) {
+        window.history.replaceState(null, '', '/');
     }
 });
 
 window.addEventListener('pageshow', () => {
     document.documentElement.classList.remove('is-leaving');
-    if (window.location.hash) {
-        revealTargetSection(getHashTarget(window.location.hash));
+    if (initialTarget) {
+        revealTargetSection(initialTarget);
     }
     document.querySelectorAll('[data-reveal]:not(.is-in)').forEach((el) => {
         if (el.getBoundingClientRect().top < window.innerHeight) {
@@ -261,7 +267,7 @@ const supportsCrossDocVT =
     typeof CSS !== 'undefined' &&
     CSS.supports('view-transition-name', 'page-main');
 
-const isGalleryPage = Boolean(document.querySelector('.gallery-page-enter'));
+const isHome = document.body.dataset.page === 'home';
 
 document.querySelectorAll('a[href]').forEach((link) => {
     link.addEventListener('click', (e) => {
@@ -288,30 +294,37 @@ document.querySelectorAll('a[href]').forEach((link) => {
         }
         if (url.origin !== window.location.origin) return;
 
-        const currentLogicalPath = isGalleryPage ? '/galeri' : normalizePath(window.location.pathname);
         const targetPath = normalizePath(url.pathname);
-        const isSamePath = targetPath === normalizePath(window.location.pathname) && targetPath === currentLogicalPath && url.search === window.location.search;
 
-        if (isSamePath && url.hash) {
-            const target = getHashTarget(url.hash);
-            if (target) {
+        if (targetPath === '/' && url.hash) {
+            if (!isHome) {
+                window.history.replaceState(null, '', '/galeri');
+                if (reduced || supportsCrossDocVT) return;
                 e.preventDefault();
-                revealTargetSection(target);
-                target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
-                const nextUrl = targetPath + url.hash;
-                if (window.location.pathname + window.location.hash !== nextUrl) {
-                    window.history.pushState(null, '', nextUrl);
-                }
+                document.documentElement.classList.add('is-leaving');
+                setTimeout(() => {
+                    window.location.href = url.href;
+                }, 220);
                 return;
             }
+            if (scrollToHashTarget(url.hash, reduced ? 'auto' : 'smooth')) {
+                e.preventDefault();
+            }
+            return;
         }
 
-        if (isSamePath && !url.hash && targetPath === '/' && document.getElementById('top')) {
+        if (targetPath === '/' && !url.hash) {
+            if (isHome) {
+                e.preventDefault();
+                window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+                return;
+            }
+            window.history.replaceState(null, '', '/galeri');
+        }
+
+        if (targetPath === '/galeri' && !isHome) {
             e.preventDefault();
             window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
-            if (window.location.pathname !== '/' || window.location.hash) {
-                window.history.pushState(null, '', '/');
-            }
             return;
         }
 

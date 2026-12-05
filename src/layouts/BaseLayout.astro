@@ -5,12 +5,12 @@ interface Props {
 	title: string;
 	description: string;
 	mainClass?: string;
+	page?: 'home' | 'galeri';
 }
 
-const { title, description, mainClass } = Astro.props;
-const pathname = Astro.url.pathname.replace(/\/$/, '') || '/';
-const isHome = pathname === '/';
-const isGaleri = pathname === '/galeri';
+const { title, description, mainClass, page = 'home' } = Astro.props;
+const isHome = page === 'home';
+const isGaleri = page === 'galeri';
 ---
 
 <!DOCTYPE html>
@@ -30,7 +30,7 @@ const isGaleri = pathname === '/galeri';
 		})();
 	</script>
 </head>
-<body>
+<body data-page={page}>
 	<a class="skip" href="#main">Lewati ke konten</a>
 	<div class="spine" aria-hidden="true"></div>
 
@@ -98,24 +98,6 @@ const isGaleri = pathname === '/galeri';
 		</div>
 	</dialog>
 
-	<script is:inline>
-		window.addEventListener('load', () => {
-			if (!window.location.search) return;
-			const params = new URLSearchParams(window.location.search);
-			let changed = false;
-			for (const key of Array.from(params.keys())) {
-				if (key.startsWith('utm_')) {
-					params.delete(key);
-					changed = true;
-				}
-			}
-			if (changed) {
-				const qs = params.toString();
-				const nextUrl = window.location.pathname + (qs ? '?' + qs : '') + window.location.hash;
-				window.history.replaceState({}, document.title, nextUrl);
-			}
-		});
-	</script>
 	<script src="../scripts/main.js"></script>
 </body>
 </html>
