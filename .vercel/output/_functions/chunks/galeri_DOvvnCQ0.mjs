@@ -2,7 +2,7 @@ import { t as __exportAll } from "./rolldown-runtime_D3KUYPsf.mjs";
 import { d as maybeRenderHead, g as addAttribute, i as Fragment, r as renderComponent, u as renderTemplate } from "./server_Dzrzna7z.mjs";
 import { t as createComponent } from "./style_Cozy6h8D.mjs";
 import "./compiler_BL7nQxXr.mjs";
-import { i as $$BaseLayout, r as getMedia, t as getEvents } from "./queries_BFt5QAPg.mjs";
+import { i as $$BaseLayout, r as getMedia, t as getEvents } from "./queries_dCyorM6g.mjs";
 // src/pages/galeri.astro
 var galeri_exports = /* @__PURE__ */ __exportAll({
 	default: () => $$Galeri,

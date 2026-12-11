@@ -2,7 +2,7 @@ import { t as __exportAll } from "./rolldown-runtime_D3KUYPsf.mjs";
 import { d as maybeRenderHead, f as renderHead, g as addAttribute, r as renderComponent, s as renderSlot, u as renderTemplate } from "./server_Dzrzna7z.mjs";
 import { t as createAstro } from "./compiler_BL7nQxXr.mjs";
 import { t as createComponent } from "./style_Cozy6h8D.mjs";
-import { r as getAdminSession } from "./supabase_tsIG3bZx.mjs";
+import { r as getAdminSession } from "./supabase_BSN5wp0g.mjs";
 // src/layouts/AdminLayout.astro
 createAstro("https://astro.build");
 var $$AdminLayout = createComponent(($$result, $$props, $$slots) => {

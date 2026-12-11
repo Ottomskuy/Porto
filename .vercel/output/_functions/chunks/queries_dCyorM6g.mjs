@@ -1,7 +1,7 @@
 import { f as renderHead, g as addAttribute, i as Fragment, p as createRenderInstruction, r as renderComponent, s as renderSlot, u as renderTemplate } from "./server_Dzrzna7z.mjs";
 import { t as createComponent } from "./style_Cozy6h8D.mjs";
 import { t as createAstro } from "./compiler_BL7nQxXr.mjs";
-import { i as supabase } from "./supabase_tsIG3bZx.mjs";
+import { i as supabase } from "./supabase_BSN5wp0g.mjs";
 // node_modules/@astrojs/runtime/dist/internal/server/render/script.js
 /**
 * Relies on the `renderScript: true` compiler option
@@ -40,20 +40,32 @@ var $$BaseLayout = createComponent(($$result, $$props, $$slots) => {
 // src/lib/queries.ts
 async function getEvents() {
 	if (!supabase) return [];
-	const { data, error } = await supabase.from("events").select("id, slug, title, role_description, sort_order").order("sort_order", { ascending: true });
-	if (error || !data) return [];
-	return data;
+	try {
+		const { data, error } = await supabase.from("events").select("id, slug, title, role_description, sort_order").order("sort_order", { ascending: true });
+		if (error || !data) return [];
+		return data;
+	} catch {
+		return [];
+	}
 }
 async function getMedia() {
 	if (!supabase) return [];
-	const { data, error } = await supabase.from("media").select("id, event_id, media_type, url, poster_url, caption, width, height, is_highlight, sort_order, events(slug, title)").order("sort_order", { ascending: true });
-	if (error || !data) return [];
-	return data;
+	try {
+		const { data, error } = await supabase.from("media").select("id, event_id, media_type, url, poster_url, caption, width, height, is_highlight, sort_order, events(slug, title)").order("sort_order", { ascending: true });
+		if (error || !data) return [];
+		return data;
+	} catch {
+		return [];
+	}
 }
 async function getHighlightMedia() {
 	if (!supabase) return [];
-	const { data, error } = await supabase.from("media").select("id, event_id, media_type, url, poster_url, caption, width, height, is_highlight, sort_order, events(slug, title)").eq("is_highlight", true).eq("media_type", "image").order("sort_order", { ascending: true });
-	if (error || !data) return [];
-	return data;
+	try {
+		const { data, error } = await supabase.from("media").select("id, event_id, media_type, url, poster_url, caption, width, height, is_highlight, sort_order, events(slug, title)").eq("is_highlight", true).eq("media_type", "image").order("sort_order", { ascending: true });
+		if (error || !data) return [];
+		return data;
+	} catch {
+		return [];
+	}
 }
 export { $$BaseLayout as i, getHighlightMedia as n, getMedia as r, getEvents as t };

@@ -2,7 +2,7 @@ import { t as __exportAll } from "./rolldown-runtime_D3KUYPsf.mjs";
 import { d as maybeRenderHead, g as addAttribute, r as renderComponent, u as renderTemplate } from "./server_Dzrzna7z.mjs";
 import { t as createComponent } from "./style_Cozy6h8D.mjs";
 import "./compiler_BL7nQxXr.mjs";
-import { i as $$BaseLayout, n as getHighlightMedia } from "./queries_BFt5QAPg.mjs";
+import { i as $$BaseLayout, n as getHighlightMedia } from "./queries_dCyorM6g.mjs";
 // src/pages/index.astro
 var pages_exports = /* @__PURE__ */ __exportAll({
 	default: () => $$Index,

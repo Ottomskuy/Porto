@@ -1,5 +1,5 @@
 import { t as __exportAll } from "./rolldown-runtime_D3KUYPsf.mjs";
-import { i as supabase, n as REFRESH_COOKIE, t as ACCESS_COOKIE } from "./supabase_tsIG3bZx.mjs";
+import { i as supabase, n as REFRESH_COOKIE, t as ACCESS_COOKIE } from "./supabase_BSN5wp0g.mjs";
 // src/pages/api/auth/login.ts
 var login_exports = /* @__PURE__ */ __exportAll({
 	POST: () => POST,

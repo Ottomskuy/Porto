@@ -1,5 +1,5 @@
 import { t as __exportAll } from "./rolldown-runtime_D3KUYPsf.mjs";
-import { r as getAdminSession } from "./supabase_tsIG3bZx.mjs";
+import { r as getAdminSession } from "./supabase_BSN5wp0g.mjs";
 // src/pages/api/admin/events.ts
 var events_exports = /* @__PURE__ */ __exportAll({
 	DELETE: () => DELETE,

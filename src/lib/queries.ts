@@ -27,35 +27,47 @@ export interface MediaRow {
 
 export async function getEvents(): Promise<EventRow[]> {
 	if (!supabase) return [];
-	const { data, error } = await supabase
-		.from('events')
-		.select('id, slug, title, role_description, sort_order')
-		.order('sort_order', { ascending: true });
+	try {
+		const { data, error } = await supabase
+			.from('events')
+			.select('id, slug, title, role_description, sort_order')
+			.order('sort_order', { ascending: true });
 
-	if (error || !data) return [];
-	return data as EventRow[];
+		if (error || !data) return [];
+		return data as EventRow[];
+	} catch {
+		return [];
+	}
 }
 
 export async function getMedia(): Promise<MediaRow[]> {
 	if (!supabase) return [];
-	const { data, error } = await supabase
-		.from('media')
-		.select('id, event_id, media_type, url, poster_url, caption, width, height, is_highlight, sort_order, events(slug, title)')
-		.order('sort_order', { ascending: true });
+	try {
+		const { data, error } = await supabase
+			.from('media')
+			.select('id, event_id, media_type, url, poster_url, caption, width, height, is_highlight, sort_order, events(slug, title)')
+			.order('sort_order', { ascending: true });
 
-	if (error || !data) return [];
-	return data as unknown as MediaRow[];
+		if (error || !data) return [];
+		return data as unknown as MediaRow[];
+	} catch {
+		return [];
+	}
 }
 
 export async function getHighlightMedia(): Promise<MediaRow[]> {
 	if (!supabase) return [];
-	const { data, error } = await supabase
-		.from('media')
-		.select('id, event_id, media_type, url, poster_url, caption, width, height, is_highlight, sort_order, events(slug, title)')
-		.eq('is_highlight', true)
-		.eq('media_type', 'image')
-		.order('sort_order', { ascending: true });
+	try {
+		const { data, error } = await supabase
+			.from('media')
+			.select('id, event_id, media_type, url, poster_url, caption, width, height, is_highlight, sort_order, events(slug, title)')
+			.eq('is_highlight', true)
+			.eq('media_type', 'image')
+			.order('sort_order', { ascending: true });
 
-	if (error || !data) return [];
-	return data as unknown as MediaRow[];
+		if (error || !data) return [];
+		return data as unknown as MediaRow[];
+	} catch {
+		return [];
+	}
 }
