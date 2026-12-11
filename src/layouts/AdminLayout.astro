@@ -1,0 +1,89 @@
+---
+import '../styles/style.css';
+import '../styles/admin.css';
+
+interface Props {
+	title?: string;
+	authenticated?: boolean;
+}
+
+const { title = 'Ruang Arsip · Admin', authenticated = false } = Astro.props;
+---
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<meta name="robots" content="noindex, nofollow" />
+	<title>{title}</title>
+	<link rel="preconnect" href="https://fonts.googleapis.com" />
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+	<link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+	<script is:inline>
+		(() => {
+			const m = localStorage.getItem('porto-mode');
+			if (m === 'light' || m === 'dark') document.documentElement.dataset.mode = m;
+		})();
+	</script>
+</head>
+<body data-page="admin">
+	<a class="skip" href="#main">Lewati ke konten</a>
+
+	<header class="site-nav">
+		<div class="container site-nav__inner">
+			<span class="site-nav__brand">Ruang Arsip</span>
+			<div class="admin-header__actions">
+				<button type="button" class="pill-btn mode-toggle" id="admin-mode-toggle" aria-pressed="false" aria-label="Ganti ke mode terang">
+					<span class="visually-hidden" data-admin-mode-label>Mode Terang</span>
+					<span class="mode-toggle__icons" aria-hidden="true">
+						<svg class="mode-toggle__moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+							<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+						</svg>
+						<svg class="mode-toggle__sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+							<circle cx="12" cy="12" r="4" />
+							<path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+						</svg>
+					</span>
+				</button>
+				{authenticated && (
+					<button type="button" class="pill-btn admin-logout-btn" id="admin-logout-btn">Keluar</button>
+				)}
+			</div>
+		</div>
+	</header>
+
+	<main id="main" class="admin-main">
+		<slot />
+	</main>
+
+	<script is:inline>
+		(() => {
+			const toggle = document.getElementById('admin-mode-toggle');
+			const label = toggle?.querySelector('[data-admin-mode-label]');
+			function sync() {
+				if (!toggle) return;
+				const isLight = document.documentElement.dataset.mode === 'light';
+				const text = isLight ? 'Mode Gelap' : 'Mode Terang';
+				if (label) label.textContent = text;
+				toggle.setAttribute('aria-pressed', String(isLight));
+				toggle.setAttribute('aria-label', isLight ? 'Ganti ke mode gelap' : 'Ganti ke mode terang');
+			}
+			sync();
+			let timer;
+			toggle?.addEventListener('click', () => {
+				clearTimeout(timer);
+				const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+				if (!reduced) document.documentElement.classList.add('theme-transition');
+				const next = document.documentElement.dataset.mode === 'light' ? 'dark' : 'light';
+				document.documentElement.dataset.mode = next;
+				localStorage.setItem('porto-mode', next);
+				sync();
+				if (!reduced) {
+					timer = setTimeout(() => document.documentElement.classList.remove('theme-transition'), 350);
+				}
+			});
+		})();
+	</script>
+</body>
+</html>

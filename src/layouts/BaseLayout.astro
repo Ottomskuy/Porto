@@ -33,6 +33,7 @@ const isGaleri = page === 'galeri';
 <body data-page={page}>
 	<a class="skip" href="#main">Lewati ke konten</a>
 	<div class="spine" aria-hidden="true"></div>
+	<div class="visually-hidden" id="live-status" role="status" aria-live="polite" aria-atomic="true"></div>
 
 	<header class="site-nav">
 		<div class="container site-nav__inner">
@@ -43,6 +44,7 @@ const isGaleri = page === 'galeri';
 						<path d="M3 10.5L12 3l9 7.5" />
 						<path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
 					</svg>
+					<span class="site-nav__label">Beranda</span>
 				</a>
 				<a class="site-nav__icon-link" href="/#linimasa" data-nav="linimasa" data-tooltip="Linimasa" aria-label="Linimasa">
 					<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -51,6 +53,7 @@ const isGaleri = page === 'galeri';
 						<circle cx="4" cy="12" r="1" />
 						<circle cx="4" cy="18" r="1" />
 					</svg>
+					<span class="site-nav__label">Linimasa</span>
 				</a>
 				<a class:list={['site-nav__icon-link', { 'is-active': isGaleri }]} href="/galeri" aria-current={isGaleri ? 'page' : undefined} data-nav="galeri" data-tooltip="Galeri Lengkap" aria-label="Galeri Lengkap">
 					<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -59,18 +62,21 @@ const isGaleri = page === 'galeri';
 						<rect x="3" y="14" width="7" height="7" rx="1.5" />
 						<rect x="14" y="14" width="7" height="7" rx="1.5" />
 					</svg>
+					<span class="site-nav__label">Galeri</span>
 				</a>
 				<a class="site-nav__icon-link" href="/#tentang" data-nav="tentang" data-tooltip="Tentang" aria-label="Tentang">
 					<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 						<circle cx="12" cy="8" r="4" />
 						<path d="M4 20a8 8 0 0 1 16 0" />
 					</svg>
+					<span class="site-nav__label">Tentang</span>
 				</a>
 				<a class="site-nav__icon-link" href="/#kontak" data-nav="kontak" data-tooltip="Kontak" aria-label="Kontak">
 					<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 						<rect x="3" y="5" width="18" height="14" rx="2" />
 						<path d="M3 7l9 6 9-6" />
 					</svg>
+					<span class="site-nav__label">Kontak</span>
 				</a>
 				<button type="button" class="pill-btn mode-toggle" id="mode-toggle" aria-pressed="false" aria-label="Ganti ke mode terang" data-tooltip="Mode Terang">
 					<span class="visually-hidden" data-mode-label>Mode Terang</span>
@@ -131,7 +137,7 @@ const isGaleri = page === 'galeri';
 				<path d="M3 10.5L12 3l9 7.5" />
 				<path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
 			</svg>
-			<span class="visually-hidden">Beranda</span>
+			<span class="mobile-dock__label">Beranda</span>
 		</a>
 		<a class="mobile-dock__link" href="/#linimasa" data-dock="linimasa" aria-label="Linimasa">
 			<svg class="mobile-dock__icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -140,7 +146,7 @@ const isGaleri = page === 'galeri';
 				<circle cx="4" cy="12" r="1" />
 				<circle cx="4" cy="18" r="1" />
 			</svg>
-			<span class="visually-hidden">Linimasa</span>
+			<span class="mobile-dock__label">Linimasa</span>
 		</a>
 		<a class:list={['mobile-dock__link', { 'is-active': isGaleri }]} href="/galeri" aria-current={isGaleri ? 'page' : undefined} data-dock="galeri" aria-label="Galeri Lengkap">
 			<svg class="mobile-dock__icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -149,21 +155,21 @@ const isGaleri = page === 'galeri';
 				<rect x="3" y="14" width="7" height="7" rx="1.5" />
 				<rect x="14" y="14" width="7" height="7" rx="1.5" />
 			</svg>
-			<span class="visually-hidden">Galeri Lengkap</span>
+			<span class="mobile-dock__label">Galeri</span>
 		</a>
 		<a class="mobile-dock__link" href="/#tentang" data-dock="tentang" aria-label="Tentang">
 			<svg class="mobile-dock__icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 				<circle cx="12" cy="8" r="4" />
 				<path d="M4 20a8 8 0 0 1 16 0" />
 			</svg>
-			<span class="visually-hidden">Tentang</span>
+			<span class="mobile-dock__label">Tentang</span>
 		</a>
 		<a class="mobile-dock__link" href="/#kontak" data-dock="kontak" aria-label="Kontak">
 			<svg class="mobile-dock__icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 				<rect x="3" y="5" width="18" height="14" rx="2" />
 				<path d="M3 7l9 6 9-6" />
 			</svg>
-			<span class="visually-hidden">Kontak</span>
+			<span class="mobile-dock__label">Kontak</span>
 		</a>
 	</nav>
 
@@ -177,7 +183,7 @@ const isGaleri = page === 'galeri';
 				<button type="button" class="pill-btn lightbox__close" id="lightbox-close">Tutup</button>
 			</div>
 			<div class="lightbox__media" id="lightbox-media"></div>
-			<p class="lightbox__caption" id="lightbox-caption"></p>
+			<p class="lightbox__caption" id="lightbox-caption" aria-live="polite" aria-atomic="true"></p>
 		</div>
 	</dialog>
 

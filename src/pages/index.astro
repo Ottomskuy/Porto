@@ -1,5 +1,63 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { getHighlightMedia } from '../lib/queries';
+
+const dbHighlights = await getHighlightMedia();
+const fallbackHighlights = [
+	{
+		url: '/foto/RECREATION%202026/IMG_2561.webp',
+		caption: 'RECREATION 2026, Master of Ceremony',
+		alt: 'Erlangga sebagai MC di RECREATION 2026',
+		width: 800,
+		height: 533,
+	},
+	{
+		url: '/foto/School%20of%20Research%202026/DSC03147.webp',
+		caption: 'School of Research 2026, Ketua Pelaksana',
+		alt: 'Erlangga mengenakan PDH Teknik Komputer di School of Research 2026',
+		width: 533,
+		height: 800,
+	},
+	{
+		url: '/foto/kompi/KOMPI%20CUP/DSC_0002.webp',
+		caption: 'KOMPI CUP 2026, MC di lapangan',
+		alt: 'Erlangga memegang mic sebagai MC di KOMPI CUP 2026',
+		width: 533,
+		height: 800,
+	},
+	{
+		url: '/foto/FG%20KOMPI%2026/DSC_0166.webp',
+		caption: 'FG KOMPI 2026, Master of Ceremony',
+		alt: 'Erlangga pada kegiatan FG KOMPI 2026',
+		width: 800,
+		height: 533,
+	},
+	{
+		url: '/foto/Seminar%20Karir/Seminar%20karier_001.webp',
+		caption: 'Seminar Karir 2026, Master of Ceremony',
+		alt: 'Erlangga memandu Seminar Karir 2026',
+		width: 800,
+		height: 615,
+	},
+	{
+		url: '/foto/School%20of%20Research%202026/DSC03514.webp',
+		caption: 'School of Research 2026, diskusi peserta',
+		alt: 'Dokumentasi peserta School of Research 2026',
+		width: 800,
+		height: 533,
+	},
+];
+
+const highlights =
+	dbHighlights.length > 0
+		? dbHighlights.map((item) => ({
+				url: item.url,
+				caption: item.caption || item.events?.title || 'Dokumentasi kegiatan',
+				alt: item.caption || item.events?.title || 'Dokumentasi kegiatan',
+				width: item.width || 800,
+				height: item.height || 533,
+			}))
+		: fallbackHighlights;
 ---
 
 <BaseLayout
@@ -31,8 +89,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 				</div>
 				<div class="pill-group" role="group" aria-label="Filter linimasa">
 					<button type="button" class="pill-btn is-active" data-filter="all" aria-pressed="true">Semua</button>
-					<button type="button" class="pill-btn" data-filter="kampus" aria-pressed="false">2026, Kampus</button>
-					<button type="button" class="pill-btn" data-filter="sma" aria-pressed="false">2022 sampai 2025, SMA</button>
+					<button type="button" class="pill-btn" data-filter="kampus" aria-pressed="false">Kampus 2026</button>
+					<button type="button" class="pill-btn" data-filter="sma" aria-pressed="false">SMA 2022 sampai 2025</button>
 				</div>
 			</div>
 
@@ -69,7 +127,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 						<span class="log-row__year">2026</span>
 						<div class="log-row__main">
 							<h3>KOMPI CUP 2026</h3>
-							<p>Staf Muda Divisi Acara sekaligus memandu jalannya kegiatan sebagai MC di lapangan.</p>
+							<p>Staf Muda Divisi Acara himpunan sekaligus memandu jalannya kegiatan sebagai MC di lapangan.</p>
 						</div>
 						<span class="log-row__tag">Divisi Acara dan MC</span>
 					</article>
@@ -109,125 +167,18 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 		<div class="container">
 			<div class="section-head">
 				<div>
-					<h2>Album Dokumentasi</h2>
-					<p class="lead">Pilih kegiatan untuk melihat catatan peran dan foto dokumentasi di lapangan.</p>
+					<h2>Sorotan Dokumentasi</h2>
+					<p class="lead">Pilihan foto dari lima kegiatan. Seluruh arsip ada di galeri lengkap.</p>
 				</div>
-				<a class="btn btn--secondary" href="/galeri">Buka galeri lengkap</a>
+				<a class="btn btn--primary" href="/galeri">Buka galeri lengkap</a>
 			</div>
 
-			<div class="pill-group album-tabs" role="tablist" aria-label="Pilih album kegiatan">
-				<button type="button" class="pill-btn is-active" role="tab" id="tab-recreation" aria-selected="true" aria-controls="album-recreation">RECREATION 2026</button>
-				<button type="button" class="pill-btn" role="tab" id="tab-seminar" aria-selected="false" aria-controls="album-seminar">Seminar Karir</button>
-				<button type="button" class="pill-btn" role="tab" id="tab-sor" aria-selected="false" aria-controls="album-sor">School of Research 2026</button>
-				<button type="button" class="pill-btn" role="tab" id="tab-kompi" aria-selected="false" aria-controls="album-kompi">KOMPI CUP</button>
-				<button type="button" class="pill-btn" role="tab" id="tab-fg26" aria-selected="false" aria-controls="album-fg26">FG KOMPI 2026</button>
-			</div>
-
-			<div class="album-panels">
-				<article class="album-panel is-active" role="tabpanel" id="album-recreation" aria-labelledby="tab-recreation">
-					<div class="album-meta">
-						<h3>RECREATION 2026</h3>
-						<p>Peran: Master of Ceremony (MC). Memandu jalannya acara bertema Past Vision, Future Innovation.</p>
-					</div>
-					<div class="photo-grid">
-						<button type="button" class="photo-card" data-full="/foto/RECREATION%202026/IMG_2561.webp" data-caption="RECREATION 2026, Master of Ceremony">
-							<img src="/foto/RECREATION%202026/IMG_2561.webp" alt="Erlangga sebagai MC di RECREATION 2026" width="800" height="533" loading="lazy" />
-						</button>
-						<button type="button" class="photo-card" data-full="/foto/RECREATION%202026/IMG_2588.webp" data-caption="RECREATION 2026, sesi acara">
-							<img src="/foto/RECREATION%202026/IMG_2588.webp" alt="Dokumentasi sesi acara RECREATION 2026" width="800" height="533" loading="lazy" />
-						</button>
-						<button type="button" class="photo-card" data-full="/foto/RECREATION%202026/IMG_2591.webp" data-caption="RECREATION 2026, koordinasi di ruangan">
-							<img src="/foto/RECREATION%202026/IMG_2591.webp" alt="Dokumentasi jalannya acara RECREATION 2026" width="800" height="533" loading="lazy" />
-						</button>
-						<button type="button" class="photo-card" data-full="/foto/RECREATION%202026/IMG_2644.webp" data-caption="RECREATION 2026, penutupan sesi">
-							<img src="/foto/RECREATION%202026/IMG_2644.webp" alt="Foto bersama di RECREATION 2026" width="800" height="533" loading="lazy" />
-						</button>
-					</div>
-				</article>
-
-				<article class="album-panel" role="tabpanel" id="album-seminar" aria-labelledby="tab-seminar">
-					<div class="album-meta">
-						<h3>Seminar Karir 2026</h3>
-						<p>Peran: Master of Ceremony (MC). Memandu pembukaan dan rangkaian sesi bersama narasumber.</p>
-					</div>
-					<div class="photo-grid photo-grid--seminar">
-						<button type="button" class="photo-card" data-full="/foto/Seminar%20Karir/Seminar%20karier_001.webp" data-caption="Seminar Karir 2026, Master of Ceremony">
-							<img src="/foto/Seminar%20Karir/Seminar%20karier_001.webp" alt="Erlangga memandu Seminar Karir 2026" width="800" height="600" loading="lazy" />
-						</button>
-						<button type="button" class="photo-card" data-full="/foto/Seminar%20Karir/13.webp" data-caption="Seminar Karir 2026, materi pembuka">
-							<img src="/foto/Seminar%20Karir/13.webp" alt="Slide dokumentasi Seminar Karir 2026" width="800" height="450" loading="lazy" />
-						</button>
-						<figure class="video-card">
-							<video controls preload="metadata" playsinline poster="/foto/Seminar%20Karir/Seminar%20karier_001.webp">
-								<source src="/foto/Seminar%20Karir/Pembukaan.mp4" type="video/mp4" />
-							</video>
-							<figcaption>Rekaman pembukaan Seminar Karir 2026.</figcaption>
-						</figure>
-					</div>
-				</article>
-
-				<article class="album-panel" role="tabpanel" id="album-sor" aria-labelledby="tab-sor">
-					<div class="album-meta">
-						<h3>School of Research 2026</h3>
-						<p>Peran: Ketua Pelaksana. Mengoordinasikan tim panitia dan kelancaran program riset mahasiswa.</p>
-					</div>
-					<div class="photo-grid">
-						<button type="button" class="photo-card" data-full="/foto/School%20of%20Research%202026/DSC03147.webp" data-caption="School of Research 2026, Ketua Pelaksana">
-							<img src="/foto/School%20of%20Research%202026/DSC03147.webp" alt="Erlangga mengenakan PDH Teknik Komputer di School of Research 2026" width="800" height="533" loading="lazy" />
-						</button>
-						<button type="button" class="photo-card" data-full="/foto/School%20of%20Research%202026/DSC03272.webp" data-caption="School of Research 2026, sesi kegiatan">
-							<img src="/foto/School%20of%20Research%202026/DSC03272.webp" alt="Sesi kegiatan School of Research 2026" width="800" height="533" loading="lazy" />
-						</button>
-						<button type="button" class="photo-card" data-full="/foto/School%20of%20Research%202026/DSC03514.webp" data-caption="School of Research 2026, diskusi peserta">
-							<img src="/foto/School%20of%20Research%202026/DSC03514.webp" alt="Dokumentasi peserta School of Research 2026" width="800" height="533" loading="lazy" />
-						</button>
-						<button type="button" class="photo-card" data-full="/foto/School%20of%20Research%202026/IMG_3042.webp" data-caption="School of Research 2026, panitia">
-							<img src="/foto/School%20of%20Research%202026/IMG_3042.webp" alt="Kebersamaan panitia School of Research 2026" width="800" height="533" loading="lazy" />
-						</button>
-					</div>
-				</article>
-
-				<article class="album-panel" role="tabpanel" id="album-kompi" aria-labelledby="tab-kompi">
-					<div class="album-meta">
-						<h3>KOMPI CUP 2026</h3>
-						<p>Peran: Staf Muda Divisi Acara dan MC. Mengawal teknis acara serta memandu kegiatan saat memegang mic di lapangan.</p>
-					</div>
-					<div class="photo-grid">
-						<button type="button" class="photo-card" data-full="/foto/kompi/KOMPI%20CUP/DSC_0002.webp" data-caption="KOMPI CUP 2026, MC di lapangan">
-							<img src="/foto/kompi/KOMPI%20CUP/DSC_0002.webp" alt="Erlangga memegang mic sebagai MC di KOMPI CUP 2026" width="533" height="800" loading="lazy" />
-						</button>
-						<button type="button" class="photo-card" data-full="/foto/kompi/KOMPI%20CUP/IMG_1990.webp" data-caption="KOMPI CUP 2026, suasana pertandingan">
-							<img src="/foto/kompi/KOMPI%20CUP/IMG_1990.webp" alt="Suasana KOMPI CUP 2026" width="800" height="533" loading="lazy" />
-						</button>
-						<button type="button" class="photo-card" data-full="/foto/kompi/KOMPI%20CUP/IMG_2176.webp" data-caption="KOMPI CUP 2026, divisi acara">
-							<img src="/foto/kompi/KOMPI%20CUP/IMG_2176.webp" alt="Dokumentasi tim di KOMPI CUP 2026" width="800" height="533" loading="lazy" />
-						</button>
-						<button type="button" class="photo-card" data-full="/foto/kompi/KOMPI%20CUP/WhatsApp%20Image%202026-09-14%20at%2009.39.26.webp" data-caption="KOMPI CUP 2026, arsip kegiatan">
-							<img src="/foto/kompi/KOMPI%20CUP/WhatsApp%20Image%202026-09-14%20at%2009.39.26.webp" alt="Momen kebersamaan KOMPI CUP 2026" width="800" height="600" loading="lazy" />
-						</button>
-					</div>
-				</article>
-
-				<article class="album-panel" role="tabpanel" id="album-fg26" aria-labelledby="tab-fg26">
-					<div class="album-meta">
-						<h3>FG KOMPI 2026</h3>
-						<p>Peran: Master of Ceremony (MC). Memandu jalannya kegiatan bersama rekan panitia.</p>
-					</div>
-					<div class="photo-grid">
-						<button type="button" class="photo-card" data-full="/foto/FG%20KOMPI%2026/DSC_0166.webp" data-caption="FG KOMPI 2026, Master of Ceremony">
-							<img src="/foto/FG%20KOMPI%2026/DSC_0166.webp" alt="Erlangga pada kegiatan FG KOMPI 2026" width="800" height="533" loading="lazy" />
-						</button>
-						<button type="button" class="photo-card" data-full="/foto/FG%20KOMPI%2026/DSC_0203.webp" data-caption="FG KOMPI 2026, rangkaian acara">
-							<img src="/foto/FG%20KOMPI%2026/DSC_0203.webp" alt="Suasana kegiatan FG KOMPI 2026" width="800" height="533" loading="lazy" />
-						</button>
-						<button type="button" class="photo-card" data-full="/foto/FG%20KOMPI%2026/DSC_0231.webp" data-caption="FG KOMPI 2026, sesi panggung">
-							<img src="/foto/FG%20KOMPI%2026/DSC_0231.webp" alt="Dokumentasi FG KOMPI 2026" width="800" height="533" loading="lazy" />
-						</button>
-						<button type="button" class="photo-card" data-full="/foto/FG%20KOMPI%2026/DSC_0784.webp" data-caption="FG KOMPI 2026, penutupan">
-							<img src="/foto/FG%20KOMPI%2026/DSC_0784.webp" alt="Foto penutupan FG KOMPI 2026" width="800" height="533" loading="lazy" />
-						</button>
-					</div>
-				</article>
+			<div class="featured-grid">
+				{highlights.map((item) => (
+					<button type="button" class="photo-card" data-full={item.url} data-caption={item.caption}>
+						<img src={item.url} alt={item.alt} width={item.width} height={item.height} loading="lazy" />
+					</button>
+				))}
 			</div>
 		</div>
 	</section>
@@ -243,7 +194,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 					</div>
 					<div class="plain-dl__row">
 						<dt>2022 sampai 2024</dt>
-						<dd>SMAN 1 Pati, Eligible 45 (rata-rata 92,8/100)</dd>
+						<dd>SMAN 1 Pati. Eligible 45, yaitu peringkat 45 besar paralel untuk jalur SNBP (rata-rata&nbsp;92,8/100)</dd>
 					</div>
 					<div class="plain-dl__row">
 						<dt>2014 sampai 2019</dt>

@@ -1,0 +1,110 @@
+import type { APIRoute } from 'astro';
+import { getAdminSession } from '../../../lib/supabase';
+
+export const prerender = false;
+
+function json(data: unknown, status = 200) {
+	return new Response(JSON.stringify(data), {
+		status,
+		headers: { 'Content-Type': 'application/json' },
+	});
+}
+
+function slugify(value: string) {
+	return value
+		.toLowerCase()
+		.trim()
+		.replace(/[^a-z0-9\s-]/g, '')
+		.replace(/\s+/g, '-')
+		.replace(/-+/g, '-');
+}
+
+export const POST: APIRoute = async ({ request, cookies }) => {
+	const session = await getAdminSession(cookies);
+	if (!session?.client) return json({ error: 'Tidak terautentikasi.' }, 401);
+
+	const body = await request.json().catch(() => ({}));
+	const title = String(body.title || '').trim();
+	const slug = slugify(String(body.slug || title));
+
+	if (!title || !slug) {
+		return json({ error: 'Judul dan slug acara wajib diisi.' }, 400);
+	}
+
+	const payload = {
+		title,
+		slug,
+		role_description: body.role_description ? String(body.role_description).trim() : null,
+		summary: body.summary ? String(body.summary).trim() : null,
+		event_date: body.event_date ? String(body.event_date).trim() : null,
+		year: body.year ? Number(body.year) : null,
+		category: body.category === 'sma' ? 'sma' : 'kampus',
+		sort_order: Number.isFinite(Number(body.sort_order)) ? Number(body.sort_order) : 0,
+	};
+
+	const { data, error } = await session.client
+		.from('events')
+		.insert(payload)
+		.select('*')
+		.single();
+
+	if (error) return json({ error: error.message }, 400);
+	return json({ event: data }, 201);
+};
+
+export const PATCH: APIRoute = async ({ request, cookies }) => {
+	const session = await getAdminSession(cookies);
+	if (!session?.client) return json({ error: 'Tidak terautentikasi.' }, 401);
+
+	const body = await request.json().catch(() => ({}));
+	const id = String(body.id || '').trim();
+	if (!id) return json({ error: 'ID acara wajib diisi.' }, 400);
+
+	const updates: Record<string, unknown> = {};
+	if (body.title !== undefined) updates.title = String(body.title).trim();
+	if (body.slug !== undefined) updates.slug = slugify(String(body.slug));
+	if (body.role_description !== undefined) {
+		updates.role_description = body.role_description ? String(body.role_description).trim() : null;
+	}
+	if (body.summary !== undefined) {
+		updates.summary = body.summary ? String(body.summary).trim() : null;
+	}
+	if (body.event_date !== undefined) {
+		updates.event_date = body.event_date ? String(body.event_date).trim() : null;
+	}
+	if (body.year !== undefined) {
+		updates.year = body.year ? Number(body.year) : null;
+	}
+	if (body.category !== undefined) {
+		updates.category = body.category === 'sma' ? 'sma' : 'kampus';
+	}
+	if (body.sort_order !== undefined && Number.isFinite(Number(body.sort_order))) {
+		updates.sort_order = Number(body.sort_order);
+	}
+
+	const { data, error } = await session.client
+		.from('events')
+		.update(updates)
+		.eq('id', id)
+		.select('*')
+		.single();
+
+	if (error) return json({ error: error.message }, 400);
+	return json({ event: data });
+};
+
+export const DELETE: APIRoute = async ({ request, url, cookies }) => {
+	const session = await getAdminSession(cookies);
+	if (!session?.client) return json({ error: 'Tidak terautentikasi.' }, 401);
+
+	let id = url.searchParams.get('id') || '';
+	if (!id) {
+		const body = await request.json().catch(() => ({}));
+		id = String(body.id || '').trim();
+	}
+	if (!id) return json({ error: 'ID acara wajib diisi.' }, 400);
+
+	const { error } = await session.client.from('events').delete().eq('id', id);
+	if (error) return json({ error: error.message }, 400);
+	return json({ ok: true });
+};

@@ -4,6 +4,7 @@
 /* Hallmark · pre-emit critique: P5 H5 E5 S5 R4 V5 · weakest: R, grouped 5 event albums behind tabs so full archive stays scannable without a wall */
 /* Hallmark · dropped section-1, section-2, section-3, section-4, section-5, section-6, script.js · rebuilt from scratch as an activity documentation archive using foto/ */
 /* Hallmark · dismissed 29 · floating mobile bottom dock uses translucent Spore surface with blur(12px) for legible contrast over scrolling photos */
+/* Hallmark · dismissed F7 · icon-only navigation links and dock buttons are interactive controls, so the pill radius matches the pill controls in the same nav bar */
 @import url("./tokens.css");
 @import url("./base.css");
 
@@ -124,7 +125,7 @@ html.theme-transition,
 html.theme-transition *,
 html.theme-transition *::before,
 html.theme-transition *::after {
-    transition-property: background-color, color, border-color, outline-color, text-decoration-color, fill, stroke, box-shadow !important;
+    transition-property: background-color, color, border-color, text-decoration-color, fill, stroke, box-shadow !important;
     transition-duration: 320ms !important;
     transition-timing-function: var(--ease-out) !important;
     transition-delay: 0ms !important;
@@ -288,6 +289,28 @@ html.theme-transition *::after {
 .mode-toggle[data-tooltip]:focus-visible::after {
     opacity: 1;
     transform: translateY(0);
+}
+
+.site-nav__label {
+    display: none;
+}
+
+@media (min-width: 61rem) {
+    .site-nav__icon-link {
+        width: auto;
+        gap: var(--space-xs);
+        padding: 0 var(--space-md);
+    }
+
+    .site-nav__label {
+        display: inline;
+        font: 500 var(--text-sm)/1 var(--font-body);
+        white-space: nowrap;
+    }
+
+    .site-nav__icon-link[data-tooltip]::after {
+        display: none;
+    }
 }
 
 /* Typography & Controls */
@@ -624,6 +647,7 @@ h3 {
 .gallery-section {
     padding-block: var(--space-2xl);
     border-top: var(--rule-hair) solid var(--color-rule);
+    scroll-margin-top: var(--space-xl);
 }
 
 .gallery-section.is-hidden {
@@ -666,41 +690,34 @@ h3 {
     }
 }
 
-.gallery-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--gap-columns);
+.gallery-grid,
+.featured-grid {
+    column-count: 3;
+    column-gap: var(--gap-columns);
+}
+
+.gallery-grid .photo-card,
+.featured-grid .photo-card {
+    display: block;
+    width: 100%;
+    margin-bottom: var(--gap-columns);
+    break-inside: avoid;
+}
+
+.gallery-grid .video-card {
+    column-span: all;
 }
 
 @media (max-width: 60rem) {
-    .gallery-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+    .gallery-grid,
+    .featured-grid {
+        column-count: 2;
     }
 }
 
 /* Albums */
-.gallery-filter,
-.album-tabs {
+.gallery-filter {
     margin-bottom: var(--space-xl);
-}
-
-.album-panels {
-    display: grid;
-    gap: var(--space-2xl);
-}
-
-.js .album-panel:not(.is-active) {
-    display: none;
-}
-
-.js .album-panel.is-active {
-    animation: settleIn var(--dur-short) var(--ease-out) both;
-}
-
-.js .album-panel.is-active .photo-card,
-.js .album-panel.is-active .video-card {
-    animation: settleIn var(--dur-long) var(--ease-out) both;
-    animation-delay: calc(var(--i, 0) * 50ms);
 }
 
 .album-meta {
@@ -713,12 +730,6 @@ h3 {
 .album-meta p {
     color: var(--color-ink-2);
     max-width: 60ch;
-}
-
-.photo-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--gap-columns);
 }
 
 .photo-card {
@@ -741,8 +752,7 @@ h3 {
 
 .photo-card img {
     width: 100%;
-    height: 360px;
-    object-fit: cover;
+    height: auto;
     display: block;
 }
 
@@ -760,6 +770,9 @@ h3 {
 
 .video-card video {
     width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: contain;
     max-height: 460px;
     border-radius: calc(var(--radius-card) - 4px);
     background: var(--color-paper);
@@ -852,6 +865,11 @@ h3 {
 
 .copy-btn:active {
     transform: scale(0.97);
+}
+
+.copy-btn[data-state="error"] {
+    color: var(--color-error);
+    box-shadow: inset 0 0 0 1.5px var(--color-error);
 }
 
 .copy-btn[data-state="copied"] {
@@ -1012,10 +1030,6 @@ h3 {
 
     .log-row__tag {
         justify-self: start;
-    }
-
-    .photo-grid {
-        grid-template-columns: minmax(0, 1fr);
     }
 }
 
@@ -1180,7 +1194,6 @@ h3 {
     }
 
     #linimasa .pill-group,
-    .album-tabs,
     .gallery-filter {
         display: flex;
         flex-wrap: wrap;
@@ -1192,51 +1205,56 @@ h3 {
     }
 
     #linimasa .pill-group .pill-btn,
-    .album-tabs .pill-btn,
     .gallery-filter .pill-btn {
-        min-height: 40px;
+        min-height: 44px;
         padding: 0 var(--space-sm);
         font-size: var(--text-xs);
     }
 
-    .photo-grid {
-        display: flex;
-        overflow-x: auto;
-        scroll-snap-type: x mandatory;
-        -webkit-overflow-scrolling: touch;
-        gap: var(--space-xs);
-        scrollbar-width: none;
-        padding-bottom: var(--space-2xs);
+    .gallery-grid,
+    .featured-grid {
+        column-count: 2;
+        column-gap: var(--space-xs);
     }
 
-    .photo-grid::-webkit-scrollbar {
-        display: none;
+    .gallery-grid .photo-card,
+    .featured-grid .photo-card {
+        margin-bottom: var(--space-xs);
     }
 
-    .photo-grid .photo-card,
-    .photo-grid .video-card {
-        flex: 0 0 85%;
-        min-width: 0;
-        scroll-snap-align: start;
-        grid-column: auto;
+    .lightbox__inner {
+        padding-bottom: calc(var(--space-lg) + env(safe-area-inset-bottom, 0px));
     }
 
-    .photo-grid .photo-card img,
-    .photo-grid .video-card video {
-        height: 240px;
+    .lightbox__inner img {
+        max-height: 60dvh;
     }
 
-    .gallery-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: var(--space-xs);
+    .lightbox__media {
+        order: 1;
     }
 
-    .gallery-grid .photo-card img {
-        height: 170px;
+    .lightbox__caption {
+        order: 2;
     }
 
-    .gallery-grid .video-card {
-        grid-column: 1 / -1;
+    .lightbox__bar {
+        order: 3;
+        flex-wrap: nowrap;
+    }
+
+    .lightbox__nav {
+        flex: 1;
+    }
+
+    .lightbox__nav .pill-btn {
+        flex: 1;
+        min-height: 44px;
+    }
+
+    .lightbox__close {
+        min-width: 44px;
+        min-height: 44px;
     }
 
     .mobile-dock {
@@ -1261,9 +1279,11 @@ h3 {
     }
 
     .mobile-dock__link {
-        display: grid;
-        place-items: center;
-        width: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--space-xs);
+        min-width: 44px;
         height: 44px;
         padding: 0;
         border-radius: var(--radius-pill);
@@ -1286,9 +1306,42 @@ h3 {
         transform: scale(0.97);
     }
 
+    .mobile-dock__label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
     .mobile-dock__link.is-active {
+        padding: 0 var(--space-sm);
         background: color-mix(in oklab, var(--color-accent) 16%, transparent);
         color: var(--color-accent);
+    }
+
+    .mobile-dock__link.is-active .mobile-dock__label {
+        position: static;
+        width: auto;
+        height: auto;
+        overflow: visible;
+        clip-path: none;
+        font: 500 var(--text-xs)/1 var(--font-body);
+    }
+}
+
+@media (max-width: 22.5rem) {
+    .mobile-dock__link.is-active {
+        padding: 0;
+    }
+
+    .mobile-dock__link.is-active .mobile-dock__label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
     }
 }
 
@@ -1326,9 +1379,6 @@ h3 {
     }
 
     .js .hero__copy > *,
-    .js .album-panel.is-active,
-    .js .album-panel.is-active .photo-card,
-    .js .album-panel.is-active .video-card,
     .js .gallery-section.is-entering .album-meta,
     .js .gallery-section.is-entering .photo-card,
     .js .gallery-section.is-entering .video-card,

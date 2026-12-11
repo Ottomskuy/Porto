@@ -39,83 +39,146 @@ if (modeToggle) {
     });
 }
 
-const galleryFilterButtons = document.querySelectorAll('#gallery-filter .pill-btn');
+const announcer = document.getElementById('live-status');
+let announceTimer;
+function announce(message) {
+    if (!announcer) return;
+    clearTimeout(announceTimer);
+    announcer.textContent = '';
+    announceTimer = setTimeout(() => {
+        announcer.textContent = message;
+    }, 60);
+}
+
+const store = {
+    get(key) {
+        try {
+            return window.sessionStorage.getItem(key);
+        } catch {
+            return null;
+        }
+    },
+    set(key, value) {
+        try {
+            window.sessionStorage.setItem(key, value);
+        } catch {
+            // Storage can be blocked in private or restricted contexts
+        }
+    },
+};
+
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const navigationType = performance.getEntriesByType?.('navigation')?.[0]?.type;
+const restoresState = navigationType === 'reload' || navigationType === 'back_forward';
+
+const GALLERY_FILTER_KEY = 'porto-gallery-filter';
+const LOG_FILTER_KEY = 'porto-linimasa-filter';
+
+const galleryFilterButtons = Array.from(document.querySelectorAll('#gallery-filter .pill-btn'));
 const gallerySections = document.querySelectorAll('[data-event-section]');
 
-galleryFilterButtons.forEach((btn) => {
-    btn.addEventListener('click', () => {
-        const target = btn.dataset.event;
-        galleryFilterButtons.forEach((b) => {
-            const active = b === btn;
-            b.classList.toggle('is-active', active);
-            b.setAttribute('aria-pressed', String(active));
-        });
-        gallerySections.forEach((sec) => {
-            const show = target === 'all' || sec.dataset.eventSection === target;
-            sec.classList.toggle('is-hidden', !show);
-            sec.classList.remove('is-entering');
-            if (show) {
-                sec.querySelectorAll('.photo-card, .video-card').forEach((el, idx) => {
-                    el.style.setProperty('--i', String(idx % 6));
-                    el.classList.add('is-in');
-                });
+function applyGalleryFilter(target, { restore = false } = {}) {
+    let photos = 0;
+    let videos = 0;
+    let activeLabel = '';
+    galleryFilterButtons.forEach((b) => {
+        const active = b.dataset.event === target;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+        if (active) activeLabel = b.textContent.trim();
+    });
+    gallerySections.forEach((sec) => {
+        const show = target === 'all' || sec.dataset.eventSection === target;
+        sec.classList.toggle('is-hidden', !show);
+        sec.classList.remove('is-entering');
+        if (show) {
+            photos += sec.querySelectorAll('.photo-card').length;
+            videos += sec.querySelectorAll('.video-card').length;
+            sec.querySelectorAll('.photo-card, .video-card').forEach((el, idx) => {
+                el.style.setProperty('--i', String(idx % 6));
+                el.classList.add('is-in');
+            });
+            if (!restore) {
                 requestAnimationFrame(() => {
                     sec.classList.add('is-entering');
                 });
             }
-        });
+        }
     });
+    store.set(GALLERY_FILTER_KEY, target);
+    if (restore) return;
+
+    const videoText = videos ? ` dan ${videos} video` : '';
+    announce(
+        target === 'all'
+            ? `Menampilkan ${photos} foto${videoText} dari semua acara`
+            : `Menampilkan ${photos} foto${videoText} untuk ${activeLabel}`
+    );
+
+    const firstVisible = document.querySelector('[data-event-section]:not(.is-hidden)');
+    if (firstVisible && firstVisible.getBoundingClientRect().top < 0) {
+        requestAnimationFrame(() => {
+            firstVisible.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+        });
+    }
+}
+
+galleryFilterButtons.forEach((btn) => {
+    btn.addEventListener('click', () => applyGalleryFilter(btn.dataset.event));
 });
 
-const filterButtons = document.querySelectorAll('#linimasa .pill-btn');
+if (restoresState && galleryFilterButtons.length) {
+    const saved = store.get(GALLERY_FILTER_KEY);
+    if (saved && saved !== 'all' && galleryFilterButtons.some((b) => b.dataset.event === saved)) {
+        applyGalleryFilter(saved, { restore: true });
+    }
+}
+
+const filterButtons = Array.from(document.querySelectorAll('#linimasa .pill-btn'));
 const logRows = document.querySelectorAll('.log-row[data-era]');
 
-filterButtons.forEach((btn) => {
-    btn.addEventListener('click', () => {
-        const filter = btn.dataset.filter;
-        filterButtons.forEach((b) => {
-            const active = b === btn;
-            b.classList.toggle('is-active', active);
-            b.setAttribute('aria-pressed', String(active));
-        });
-
-        let visibleIndex = 0;
-        logRows.forEach((row) => {
-            const show = filter === 'all' || row.dataset.era === filter;
-            row.classList.toggle('is-hidden', !show);
-            row.classList.remove('is-entering');
-            if (show) {
-                row.style.setProperty('--i', String(visibleIndex++));
-                row.classList.add('is-in');
+function applyLogFilter(filter, { restore = false } = {}) {
+    let visibleIndex = 0;
+    let activeLabel = '';
+    filterButtons.forEach((b) => {
+        const active = b.dataset.filter === filter;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+        if (active) activeLabel = b.textContent.trim();
+    });
+    logRows.forEach((row) => {
+        const show = filter === 'all' || row.dataset.era === filter;
+        row.classList.toggle('is-hidden', !show);
+        row.classList.remove('is-entering');
+        if (show) {
+            row.style.setProperty('--i', String(visibleIndex++));
+            row.classList.add('is-in');
+            if (!restore) {
                 requestAnimationFrame(() => {
                     row.classList.add('is-entering');
                 });
             }
-        });
+        }
     });
+    store.set(LOG_FILTER_KEY, filter);
+    if (restore) return;
+    announce(
+        filter === 'all'
+            ? `Menampilkan ${visibleIndex} kegiatan, semua`
+            : `Menampilkan ${visibleIndex} kegiatan untuk ${activeLabel}`
+    );
+}
+
+filterButtons.forEach((btn) => {
+    btn.addEventListener('click', () => applyLogFilter(btn.dataset.filter));
 });
 
-const albumTabs = document.querySelectorAll('.album-tabs[role="tablist"] .pill-btn[aria-controls]');
-const albumPanels = document.querySelectorAll('.album-panels .album-panel');
-
-albumTabs.forEach((tab) => {
-    tab.addEventListener('click', () => {
-        const targetId = tab.getAttribute('aria-controls');
-        albumTabs.forEach((t) => {
-            const active = t === tab;
-            t.classList.toggle('is-active', active);
-            t.setAttribute('aria-selected', String(active));
-        });
-
-        albumPanels.forEach((panel) => {
-            const isTarget = panel.id === targetId;
-            panel.classList.toggle('is-active', isTarget);
-            if (isTarget) {
-                panel.querySelectorAll('[data-reveal]').forEach((el) => el.classList.add('is-in'));
-            }
-        });
-    });
-});
+if (restoresState && filterButtons.length) {
+    const saved = store.get(LOG_FILTER_KEY);
+    if (saved && saved !== 'all' && filterButtons.some((b) => b.dataset.filter === saved)) {
+        applyLogFilter(saved, { restore: true });
+    }
+}
 
 const firstGalleryCards = document.querySelectorAll('.gallery-page-enter .gallery-section:first-of-type .photo-card');
 firstGalleryCards.forEach((card, idx) => {
@@ -130,7 +193,17 @@ revealTargets.forEach((el, idx) => {
     el.style.setProperty('--i', String(idx % 6));
 });
 
-if ('IntersectionObserver' in window) {
+function revealVisible() {
+    revealTargets.forEach((el) => {
+        if (!el.classList.contains('is-in') && el.getBoundingClientRect().top < window.innerHeight) {
+            el.classList.add('is-in');
+        }
+    });
+}
+
+if (prefersReducedMotion() || !('IntersectionObserver' in window)) {
+    revealTargets.forEach((el) => el.classList.add('is-in'));
+} else {
     const io = new IntersectionObserver(
         (entries) => {
             entries.forEach((entry) => {
@@ -143,8 +216,8 @@ if ('IntersectionObserver' in window) {
         { rootMargin: '0px 0px -8% 0px' }
     );
     revealTargets.forEach((el) => io.observe(el));
-} else {
-    revealTargets.forEach((el) => el.classList.add('is-in'));
+    revealVisible();
+    window.addEventListener('load', revealVisible);
 }
 
 const lightbox = document.getElementById('lightbox');
@@ -173,7 +246,7 @@ function renderLightbox(index) {
 document.querySelectorAll('.photo-card').forEach((card) => {
     card.addEventListener('click', () => {
         if (!lightbox) return;
-        const panel = card.closest('.album-panel, .gallery-section');
+        const panel = card.closest('.gallery-section, .featured-grid');
         activeAlbumCards = panel ? Array.from(panel.querySelectorAll('.photo-card')) : [card];
         renderLightbox(activeAlbumCards.indexOf(card));
         lightbox.showModal();
@@ -309,11 +382,7 @@ window.addEventListener('pageshow', () => {
     if (initialTarget) {
         revealTargetSection(initialTarget);
     }
-    document.querySelectorAll('[data-reveal]:not(.is-in)').forEach((el) => {
-        if (el.getBoundingClientRect().top < window.innerHeight) {
-            el.classList.add('is-in');
-        }
-    });
+    revealVisible();
 });
 
 function silenceVT(e) {
@@ -465,20 +534,45 @@ document.querySelectorAll('a[href]').forEach((link) => {
     });
 });
 
-document.querySelectorAll('[data-copy]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-        const value = btn.dataset.copy;
-        if (!value || !navigator.clipboard) return;
+async function copyText(value) {
+    if (navigator.clipboard && window.isSecureContext) {
         try {
             await navigator.clipboard.writeText(value);
-            btn.dataset.state = 'copied';
-            btn.textContent = 'Tersalin';
-            setTimeout(() => {
-                delete btn.dataset.state;
-                btn.textContent = 'Salin';
-            }, 2500);
+            return true;
         } catch {
-            // Clipboard access may be blocked on insecure origins
+            // Fall through to the selection-based copy
         }
+    }
+    const area = document.createElement('textarea');
+    area.value = value;
+    area.setAttribute('readonly', '');
+    area.className = 'visually-hidden';
+    document.body.appendChild(area);
+    area.select();
+    area.setSelectionRange(0, value.length);
+    let copied = false;
+    try {
+        copied = document.execCommand('copy');
+    } catch {
+        copied = false;
+    }
+    area.remove();
+    return copied;
+}
+
+document.querySelectorAll('[data-copy]').forEach((btn) => {
+    let resetTimer;
+    btn.addEventListener('click', async () => {
+        const value = btn.dataset.copy;
+        if (!value) return;
+        const copied = await copyText(value);
+        clearTimeout(resetTimer);
+        btn.dataset.state = copied ? 'copied' : 'error';
+        btn.textContent = copied ? 'Tersalin' : 'Gagal menyalin';
+        announce(copied ? 'Tersalin ke papan klip' : `Gagal menyalin. Salin manual: ${value}`);
+        resetTimer = setTimeout(() => {
+            delete btn.dataset.state;
+            btn.textContent = 'Salin';
+        }, 2500);
     });
 });
