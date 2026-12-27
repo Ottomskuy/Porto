@@ -8,18 +8,27 @@ export const prerender = false;
 const session = await getAdminSession(Astro.cookies);
 const isAuthenticated = Boolean(session?.client);
 
-let events: EventRow[] = [];
+interface AdminEventRow extends EventRow {
+	category: string | null;
+	year: number | null;
+	summary: string | null;
+}
+
+let events: AdminEventRow[] = [];
 let mediaList: MediaRow[] = [];
 
 if (session?.client) {
 	const [evRes, mediaRes] = await Promise.all([
-		session.client.from('events').select('id, slug, title, role_description, sort_order').order('sort_order', { ascending: true }),
+		session.client
+			.from('events')
+			.select('id, slug, title, role_description, category, year, summary, sort_order')
+			.order('sort_order', { ascending: true }),
 		session.client
 			.from('media')
 			.select('id, event_id, media_type, url, poster_url, caption, width, height, is_highlight, sort_order, events(slug, title)')
 			.order('sort_order', { ascending: true }),
 	]);
-	events = (evRes.data as EventRow[]) || [];
+	events = (evRes.data as AdminEventRow[]) || [];
 	mediaList = (mediaRes.data as unknown as MediaRow[]) || [];
 }
 
@@ -57,63 +66,39 @@ for (const item of mediaList) {
 		) : (
 			<div class="admin-stack">
 				<section class="well grained admin-card">
-					<div>
-						<h1>Kelola Acara</h1>
-						<p class="lead">Tambah, ubah, atau hapus daftar kegiatan.</p>
+					<div class="admin-section-head">
+						<div>
+							<h1>Kelola Acara</h1>
+							<p class="lead">Tarik ikon titik untuk mengubah urutan, atau tambah dan sunting acara.</p>
+						</div>
+						<button type="button" class="btn btn--primary" id="open-add-event">+ Tambah Acara</button>
 					</div>
 
-					<form class="admin-form" id="event-form">
-						<input type="hidden" id="event-id" value="" />
-						<div class="admin-grid-2">
-							<div class="admin-field">
-								<label for="event-title">Judul acara</label>
-								<input class="admin-input" id="event-title" required placeholder="RECREATION 2026" />
-							</div>
-							<div class="admin-field">
-								<label for="event-slug">Slug</label>
-								<input class="admin-input" id="event-slug" required placeholder="recreation" />
-							</div>
-						</div>
-						<div class="admin-grid-2">
-							<div class="admin-field">
-								<label for="event-role">Peran</label>
-								<input class="admin-input" id="event-role" placeholder="Peran: Master of Ceremony (MC)." />
-							</div>
-							<div class="admin-field">
-								<label for="event-category">Kategori</label>
-								<select class="admin-select" id="event-category">
-									<option value="kampus">Kampus</option>
-									<option value="sma">SMA</option>
-								</select>
-							</div>
-						</div>
-						<div class="admin-grid-2">
-							<div class="admin-field">
-								<label for="event-year">Tahun</label>
-								<input class="admin-input" id="event-year" type="number" value="2026" />
-							</div>
-							<div class="admin-field">
-								<label for="event-sort">Urutan</label>
-								<input class="admin-input" id="event-sort" type="number" value={events.length + 1} />
-							</div>
-						</div>
-						<div class="admin-field">
-							<label for="event-summary">Ringkasan (opsional)</label>
-							<textarea class="admin-textarea" id="event-summary" placeholder="Catatan singkat acara"></textarea>
-						</div>
-						<p class="admin-status" id="event-status" role="status" aria-live="polite"></p>
-						<div class="admin-row-actions">
-							<button type="submit" class="btn btn--primary" id="event-submit">Simpan acara</button>
-							<button type="button" class="btn btn--secondary" id="event-reset" hidden>Batal edit</button>
-						</div>
-					</form>
+					<p class="admin-status" id="events-list-status" role="status" aria-live="polite"></p>
 
 					<div class="admin-events-list" id="events-list">
 						{events.map((ev) => (
 							<div class="admin-event-row" data-event-id={ev.id}>
-								<div class="admin-event-info">
-									<strong>{ev.title}</strong>
-									<span>/{ev.slug} · urutan {ev.sort_order}</span>
+								<div class="admin-event-main">
+									<button
+										type="button"
+										class="admin-drag-handle"
+										aria-label={`Geser urutan ${ev.title}`}
+										title="Tarik untuk mengubah urutan"
+									>
+										<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+											<circle cx="5.5" cy="3.5" r="1.35" />
+											<circle cx="10.5" cy="3.5" r="1.35" />
+											<circle cx="5.5" cy="8" r="1.35" />
+											<circle cx="10.5" cy="8" r="1.35" />
+											<circle cx="5.5" cy="12.5" r="1.35" />
+											<circle cx="10.5" cy="12.5" r="1.35" />
+										</svg>
+									</button>
+									<div class="admin-event-info">
+										<strong class="js-event-title">{ev.title}</strong>
+										<span class="js-event-meta">/{ev.slug} · urutan {ev.sort_order}</span>
+									</div>
 								</div>
 								<div class="admin-row-actions">
 									<button
@@ -123,7 +108,10 @@ for (const item of mediaList) {
 										data-title={ev.title}
 										data-slug={ev.slug}
 										data-role={ev.role_description || ''}
+										data-category={ev.category || 'kampus'}
+										data-year={ev.year ?? ''}
 										data-sort={ev.sort_order}
+										data-summary={ev.summary || ''}
 									>
 										Edit
 									</button>
@@ -135,6 +123,62 @@ for (const item of mediaList) {
 						))}
 					</div>
 				</section>
+
+				<dialog id="event-modal" class="admin-modal" aria-labelledby="event-modal-title">
+					<div class="admin-modal__head">
+						<h2 id="event-modal-title">Tambah Acara</h2>
+						<button type="button" class="admin-modal__close" id="event-modal-close" aria-label="Tutup modal">
+							×
+						</button>
+					</div>
+					<div class="admin-modal__body">
+						<form class="admin-form" id="event-form">
+							<input type="hidden" id="event-id" value="" />
+							<div class="admin-grid-2">
+								<div class="admin-field">
+									<label for="event-title">Judul acara</label>
+									<input class="admin-input" id="event-title" required placeholder="RECREATION 2026" />
+								</div>
+								<div class="admin-field">
+									<label for="event-slug">Slug</label>
+									<input class="admin-input" id="event-slug" required placeholder="recreation" />
+								</div>
+							</div>
+							<div class="admin-grid-2">
+								<div class="admin-field">
+									<label for="event-role">Peran</label>
+									<input class="admin-input" id="event-role" placeholder="Peran: Master of Ceremony (MC)." />
+								</div>
+								<div class="admin-field">
+									<label for="event-category">Kategori</label>
+									<select class="admin-select" id="event-category">
+										<option value="kampus">Kampus</option>
+										<option value="sma">SMA</option>
+									</select>
+								</div>
+							</div>
+							<div class="admin-grid-2">
+								<div class="admin-field">
+									<label for="event-year">Tahun</label>
+									<input class="admin-input" id="event-year" type="number" value="2026" />
+								</div>
+								<div class="admin-field">
+									<label for="event-sort">Urutan</label>
+									<input class="admin-input" id="event-sort" type="number" value={events.length + 1} />
+								</div>
+							</div>
+							<div class="admin-field">
+								<label for="event-summary">Ringkasan (opsional)</label>
+								<textarea class="admin-textarea" id="event-summary" placeholder="Catatan singkat acara"></textarea>
+							</div>
+							<p class="admin-status" id="event-status" role="status" aria-live="polite"></p>
+							<div class="admin-modal__actions">
+								<button type="button" class="btn btn--secondary" id="event-modal-cancel">Batal</button>
+								<button type="submit" class="btn btn--primary" id="event-submit">Tambah Acara</button>
+							</div>
+						</form>
+					</div>
+				</dialog>
 
 				<section class="well grained admin-card">
 					<div>
@@ -176,12 +220,12 @@ for (const item of mediaList) {
 						<p class="lead">Kelola sorotan beranda dan hapus media yang tidak diperlukan.</p>
 					</div>
 
-					<div class="admin-media-groups">
+					<div class="admin-media-groups" id="media-groups">
 						{events.map((ev) => {
 							const items = mediaByEvent.get(ev.id) || [];
 							return (
-								<div>
-									<h3>{ev.title} ({items.length})</h3>
+								<div data-media-group={ev.id} data-media-count={items.length}>
+									<h3 class="js-media-group-title">{ev.title} ({items.length})</h3>
 									{items.length > 0 ? (
 										<div class="admin-media-grid">
 											{items.map((item) => (
@@ -269,14 +313,31 @@ for (const item of mediaList) {
 					window.location.reload();
 				});
 
+				const eventsList = document.getElementById('events-list');
+				const eventsListStatus = document.getElementById('events-list-status');
+				const uploadEventSelect = document.getElementById('upload-event');
+				const mediaGroups = document.getElementById('media-groups');
+
+				const eventModal = document.getElementById('event-modal');
+				const eventModalTitle = document.getElementById('event-modal-title');
+				const openAddEventBtn = document.getElementById('open-add-event');
+				const eventModalClose = document.getElementById('event-modal-close');
+				const eventModalCancel = document.getElementById('event-modal-cancel');
+
 				const eventForm = document.getElementById('event-form');
 				const eventIdInput = document.getElementById('event-id');
 				const eventTitleInput = document.getElementById('event-title');
 				const eventSlugInput = document.getElementById('event-slug');
 				const eventRoleInput = document.getElementById('event-role');
+				const eventCategoryInput = document.getElementById('event-category');
+				const eventYearInput = document.getElementById('event-year');
 				const eventSortInput = document.getElementById('event-sort');
+				const eventSummaryInput = document.getElementById('event-summary');
 				const eventStatus = document.getElementById('event-status');
-				const eventReset = document.getElementById('event-reset');
+				const eventSubmit = document.getElementById('event-submit');
+
+				let slugTouched = false;
+				let listStatusTimer = null;
 
 				const toSlug = (v) =>
 					v
@@ -286,28 +347,211 @@ for (const item of mediaList) {
 						.replace(/\s+/g, '-')
 						.replace(/-+/g, '-');
 
+				function setListStatus(message, isError = false, autoClearMs = 0) {
+					if (!eventsListStatus) return;
+					if (listStatusTimer) {
+						clearTimeout(listStatusTimer);
+						listStatusTimer = null;
+					}
+					eventsListStatus.dataset.error = isError ? 'true' : 'false';
+					eventsListStatus.textContent = message;
+					if (autoClearMs > 0) {
+						listStatusTimer = setTimeout(() => {
+							if (eventsListStatus.textContent === message) {
+								eventsListStatus.textContent = '';
+							}
+						}, autoClearMs);
+					}
+				}
+
+				function setRowData(row, ev) {
+					row.dataset.eventId = ev.id;
+					const handle = row.querySelector('.admin-drag-handle');
+					if (handle) handle.setAttribute('aria-label', `Geser urutan ${ev.title}`);
+					const titleEl = row.querySelector('.js-event-title');
+					if (titleEl) titleEl.textContent = ev.title;
+					const metaEl = row.querySelector('.js-event-meta');
+					if (metaEl) metaEl.textContent = `/${ev.slug} · urutan ${ev.sort_order}`;
+					const editBtn = row.querySelector('.js-edit-event');
+					if (editBtn) {
+						editBtn.dataset.id = ev.id;
+						editBtn.dataset.title = ev.title;
+						editBtn.dataset.slug = ev.slug;
+						editBtn.dataset.role = ev.role_description || '';
+						editBtn.dataset.category = ev.category === 'sma' ? 'sma' : 'kampus';
+						editBtn.dataset.year = ev.year != null ? String(ev.year) : '';
+						editBtn.dataset.sort = String(ev.sort_order);
+						editBtn.dataset.summary = ev.summary || '';
+					}
+					const delBtn = row.querySelector('.js-delete-event');
+					if (delBtn) {
+						delBtn.dataset.id = ev.id;
+						delBtn.dataset.title = ev.title;
+					}
+				}
+
+				function createEventRow(ev) {
+					const row = document.createElement('div');
+					row.className = 'admin-event-row';
+					row.dataset.eventId = ev.id;
+					row.innerHTML = `
+						<div class="admin-event-main">
+							<button type="button" class="admin-drag-handle" title="Tarik untuk mengubah urutan">
+								<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+									<circle cx="5.5" cy="3.5" r="1.35" />
+									<circle cx="10.5" cy="3.5" r="1.35" />
+									<circle cx="5.5" cy="8" r="1.35" />
+									<circle cx="10.5" cy="8" r="1.35" />
+									<circle cx="5.5" cy="12.5" r="1.35" />
+									<circle cx="10.5" cy="12.5" r="1.35" />
+								</svg>
+							</button>
+							<div class="admin-event-info">
+								<strong class="js-event-title"></strong>
+								<span class="js-event-meta"></span>
+							</div>
+						</div>
+						<div class="admin-row-actions">
+							<button type="button" class="pill-btn js-edit-event">Edit</button>
+							<button type="button" class="pill-btn admin-btn-danger js-delete-event">Hapus</button>
+						</div>
+					`;
+					setRowData(row, ev);
+					return row;
+				}
+
+				function syncDependentEventLists() {
+					if (!eventsList) return;
+					const rows = Array.from(eventsList.querySelectorAll('.admin-event-row'));
+					const ordered = rows.map((row) => {
+						const editBtn = row.querySelector('.js-edit-event');
+						return {
+							id: row.dataset.eventId || '',
+							title: editBtn?.dataset.title || row.querySelector('.js-event-title')?.textContent || '',
+						};
+					});
+
+					if (uploadEventSelect) {
+						const currentVal = uploadEventSelect.value;
+						const existingOpts = new Map(
+							Array.from(uploadEventSelect.options).map((opt) => [opt.value, opt])
+						);
+						uploadEventSelect.innerHTML = '';
+						ordered.forEach((ev) => {
+							const opt = existingOpts.get(ev.id) || document.createElement('option');
+							opt.value = ev.id;
+							opt.textContent = ev.title;
+							uploadEventSelect.appendChild(opt);
+						});
+						if (ordered.some((ev) => ev.id === currentVal)) {
+							uploadEventSelect.value = currentVal;
+						}
+					}
+
+					if (mediaGroups) {
+						const groupMap = new Map(
+							Array.from(mediaGroups.querySelectorAll('[data-media-group]')).map((el) => [
+								el.dataset.mediaGroup,
+								el,
+							])
+						);
+						ordered.forEach((ev) => {
+							let group = groupMap.get(ev.id);
+							if (!group) {
+								group = document.createElement('div');
+								group.dataset.mediaGroup = ev.id;
+								group.dataset.mediaCount = '0';
+								const heading = document.createElement('h3');
+								heading.className = 'js-media-group-title';
+								heading.textContent = `${ev.title} (0)`;
+								const emptyMsg = document.createElement('p');
+								emptyMsg.className = 'lead';
+								emptyMsg.textContent = 'Belum ada media untuk acara ini.';
+								group.append(heading, emptyMsg);
+							} else {
+								const count = group.dataset.mediaCount || '0';
+								const heading = group.querySelector('.js-media-group-title');
+								if (heading) heading.textContent = `${ev.title} (${count})`;
+							}
+							mediaGroups.appendChild(group);
+							groupMap.delete(ev.id);
+						});
+						groupMap.forEach((staleGroup) => staleGroup.remove());
+					}
+				}
+
+				function sortRowsBySortOrder() {
+					if (!eventsList) return;
+					const rows = Array.from(eventsList.querySelectorAll('.admin-event-row'));
+					rows.sort((a, b) => {
+						const sa = Number(a.querySelector('.js-edit-event')?.dataset.sort || 0);
+						const sb = Number(b.querySelector('.js-edit-event')?.dataset.sort || 0);
+						return sa - sb;
+					});
+					rows.forEach((row) => eventsList.appendChild(row));
+				}
+
+				function openAddModal() {
+					if (!eventModal || !eventForm) return;
+					eventForm.reset();
+					if (eventIdInput) eventIdInput.value = '';
+					if (eventCategoryInput) eventCategoryInput.value = 'kampus';
+					if (eventYearInput) eventYearInput.value = '2026';
+					const currentCount = eventsList ? eventsList.querySelectorAll('.admin-event-row').length : 0;
+					if (eventSortInput) eventSortInput.value = String(currentCount + 1);
+					if (eventModalTitle) eventModalTitle.textContent = 'Tambah Acara';
+					if (eventSubmit) {
+						eventSubmit.textContent = 'Tambah Acara';
+						eventSubmit.disabled = false;
+					}
+					if (eventStatus) {
+						eventStatus.dataset.error = 'false';
+						eventStatus.textContent = '';
+					}
+					slugTouched = false;
+					eventModal.showModal();
+					eventTitleInput?.focus();
+				}
+
+				function openEditModal(btn) {
+					if (!eventModal || !eventForm) return;
+					if (eventIdInput) eventIdInput.value = btn.dataset.id || '';
+					if (eventTitleInput) eventTitleInput.value = btn.dataset.title || '';
+					if (eventSlugInput) eventSlugInput.value = btn.dataset.slug || '';
+					if (eventRoleInput) eventRoleInput.value = btn.dataset.role || '';
+					if (eventCategoryInput) eventCategoryInput.value = btn.dataset.category === 'sma' ? 'sma' : 'kampus';
+					if (eventYearInput) eventYearInput.value = btn.dataset.year || '2026';
+					if (eventSortInput) eventSortInput.value = btn.dataset.sort || '1';
+					if (eventSummaryInput) eventSummaryInput.value = btn.dataset.summary || '';
+					if (eventModalTitle) eventModalTitle.textContent = 'Edit Acara';
+					if (eventSubmit) {
+						eventSubmit.textContent = 'Simpan Perubahan';
+						eventSubmit.disabled = false;
+					}
+					if (eventStatus) {
+						eventStatus.dataset.error = 'false';
+						eventStatus.textContent = '';
+					}
+					slugTouched = true;
+					eventModal.showModal();
+					eventTitleInput?.focus();
+				}
+
+				openAddEventBtn?.addEventListener('click', openAddModal);
+				eventModalClose?.addEventListener('click', () => eventModal?.close());
+				eventModalCancel?.addEventListener('click', () => eventModal?.close());
+				eventModal?.addEventListener('click', (e) => {
+					if (e.target === eventModal) eventModal.close();
+				});
+
+				eventSlugInput?.addEventListener('input', () => {
+					slugTouched = true;
+				});
+
 				eventTitleInput?.addEventListener('input', () => {
-					if (!eventIdInput?.value && eventSlugInput) {
+					if (!eventIdInput?.value && !slugTouched && eventSlugInput) {
 						eventSlugInput.value = toSlug(eventTitleInput.value);
 					}
-				});
-
-				eventReset?.addEventListener('click', () => {
-					if (eventIdInput) eventIdInput.value = '';
-					eventForm?.reset();
-					eventReset.hidden = true;
-				});
-
-				document.querySelectorAll('.js-edit-event').forEach((btn) => {
-					btn.addEventListener('click', () => {
-						if (eventIdInput) eventIdInput.value = btn.dataset.id || '';
-						if (eventTitleInput) eventTitleInput.value = btn.dataset.title || '';
-						if (eventSlugInput) eventSlugInput.value = btn.dataset.slug || '';
-						if (eventRoleInput) eventRoleInput.value = btn.dataset.role || '';
-						if (eventSortInput) eventSortInput.value = btn.dataset.sort || '0';
-						if (eventReset) eventReset.hidden = false;
-						eventTitleInput?.focus();
-					});
 				});
 
 				eventForm?.addEventListener('submit', async (e) => {
@@ -318,42 +562,233 @@ for (const item of mediaList) {
 						title: eventTitleInput?.value || '',
 						slug: eventSlugInput?.value || '',
 						role_description: eventRoleInput?.value || '',
-						category: document.getElementById('event-category')?.value || 'kampus',
-						year: document.getElementById('event-year')?.value || '',
+						category: eventCategoryInput?.value || 'kampus',
+						year: eventYearInput?.value || '',
 						sort_order: Number(eventSortInput?.value || 0),
-						summary: document.getElementById('event-summary')?.value || '',
+						summary: eventSummaryInput?.value || '',
 					};
+					if (eventSubmit) eventSubmit.disabled = true;
 					if (eventStatus) {
 						eventStatus.dataset.error = 'false';
 						eventStatus.textContent = 'Menyimpan acara...';
 					}
-					const res = await fetch('/api/admin/events', {
-						method: id ? 'PATCH' : 'POST',
-						headers: { 'Content-Type': 'application/json' },
-						body: JSON.stringify(payload),
-					});
-					const data = await res.json().catch(() => ({}));
-					if (!res.ok) {
+					try {
+						const res = await fetch('/api/admin/events', {
+							method: id ? 'PATCH' : 'POST',
+							headers: { 'Content-Type': 'application/json' },
+							body: JSON.stringify(payload),
+						});
+						const data = await res.json().catch(() => ({}));
+						if (!res.ok || !data.event) {
+							if (eventStatus) {
+								eventStatus.dataset.error = 'true';
+								eventStatus.textContent = data.error || 'Gagal menyimpan acara.';
+							}
+							if (eventSubmit) eventSubmit.disabled = false;
+							return;
+						}
+
+						const saved = data.event;
+						if (eventsList) {
+							if (id) {
+								const existingRow = eventsList.querySelector(`.admin-event-row[data-event-id="${CSS.escape(id)}"]`);
+								if (existingRow) {
+									setRowData(existingRow, saved);
+								}
+							} else {
+								eventsList.appendChild(createEventRow(saved));
+							}
+							sortRowsBySortOrder();
+							syncDependentEventLists();
+						}
+
+						eventModal?.close();
+						setListStatus(id ? 'Perubahan acara tersimpan.' : 'Acara baru ditambahkan.', false, 2500);
+					} catch {
 						if (eventStatus) {
 							eventStatus.dataset.error = 'true';
-							eventStatus.textContent = data.error || 'Gagal menyimpan acara.';
+							eventStatus.textContent = 'Koneksi gagal. Coba lagi.';
 						}
-						return;
+					} finally {
+						if (eventSubmit) eventSubmit.disabled = false;
 					}
-					window.location.reload();
 				});
 
-				document.querySelectorAll('.js-delete-event').forEach((btn) => {
-					btn.addEventListener('click', async () => {
-						const title = btn.dataset.title || 'acara ini';
-						if (!window.confirm(`Hapus ${title}?`)) return;
-						const res = await fetch('/api/admin/events', {
-							method: 'DELETE',
-							headers: { 'Content-Type': 'application/json' },
-							body: JSON.stringify({ id: btn.dataset.id }),
-						});
-						if (res.ok) window.location.reload();
+				eventsList?.addEventListener('click', async (e) => {
+					const editBtn = e.target.closest('.js-edit-event');
+					if (editBtn) {
+						openEditModal(editBtn);
+						return;
+					}
+
+					const delBtn = e.target.closest('.js-delete-event');
+					if (delBtn) {
+						const id = delBtn.dataset.id || '';
+						const title = delBtn.dataset.title || 'acara ini';
+						if (!id || !window.confirm(`Hapus ${title}?`)) return;
+						setListStatus('Menghapus acara...');
+						try {
+							const res = await fetch('/api/admin/events', {
+								method: 'DELETE',
+								headers: { 'Content-Type': 'application/json' },
+								body: JSON.stringify({ id }),
+							});
+							const data = await res.json().catch(() => ({}));
+							if (!res.ok) {
+								setListStatus(data.error || 'Gagal menghapus acara.', true);
+								return;
+							}
+							const row = delBtn.closest('.admin-event-row');
+							row?.remove();
+							syncDependentEventLists();
+							setListStatus('Acara dihapus.', false, 2500);
+						} catch {
+							setListStatus('Koneksi gagal saat menghapus acara.', true);
+						}
+					}
+				});
+
+				// Drag-and-drop reorder using Vanilla Pointer Events
+				let isSavingOrder = false;
+
+				function applyRowOrderLabels(rows, orders) {
+					rows.forEach((row, index) => {
+						const nextOrder = orders ? orders[index] : index + 1;
+						const editBtn = row.querySelector('.js-edit-event');
+						const slug = editBtn?.dataset.slug || '';
+						if (editBtn) editBtn.dataset.sort = String(nextOrder);
+						const metaEl = row.querySelector('.js-event-meta');
+						if (metaEl) metaEl.textContent = `/${slug} · urutan ${nextOrder}`;
 					});
+				}
+
+				eventsList?.addEventListener('pointerdown', (e) => {
+					const handle = e.target.closest('.admin-drag-handle');
+					if (!handle || isSavingOrder) return;
+					if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+					const row = handle.closest('.admin-event-row');
+					if (!row) return;
+
+					const initialRows = Array.from(eventsList.querySelectorAll('.admin-event-row'));
+					if (initialRows.length < 2) return;
+
+					e.preventDefault();
+					const pointerId = e.pointerId;
+					try {
+						handle.setPointerCapture(pointerId);
+					} catch {}
+
+					const initialIds = initialRows.map((r) => r.dataset.eventId || '');
+					const initialSortOrders = initialRows.map((r) => Number(r.querySelector('.js-edit-event')?.dataset.sort || 0));
+
+					const rect = row.getBoundingClientRect();
+					const startY = e.clientY;
+
+					const placeholder = document.createElement('div');
+					placeholder.className = 'admin-event-placeholder';
+					placeholder.style.height = `${rect.height}px`;
+
+					eventsList.classList.add('is-reordering');
+					eventsList.insertBefore(placeholder, row);
+
+					row.classList.add('is-dragging');
+					row.style.left = `${rect.left}px`;
+					row.style.top = `${rect.top}px`;
+					row.style.width = `${rect.width}px`;
+					row.style.height = `${rect.height}px`;
+					row.style.transform = 'translate3d(0, 0, 0)';
+
+					const onPointerMove = (moveEvent) => {
+						if (moveEvent.pointerId !== pointerId) return;
+						const deltaY = moveEvent.clientY - startY;
+						row.style.transform = `translate3d(0, ${deltaY}px, 0)`;
+
+						const siblings = Array.from(eventsList.querySelectorAll('.admin-event-row:not(.is-dragging)'));
+						let inserted = false;
+						for (const sibling of siblings) {
+							const sRect = sibling.getBoundingClientRect();
+							if (moveEvent.clientY < sRect.top + sRect.height / 2) {
+								eventsList.insertBefore(placeholder, sibling);
+								inserted = true;
+								break;
+							}
+						}
+						if (!inserted) {
+							eventsList.appendChild(placeholder);
+						}
+					};
+
+					const finishDrag = async (endEvent, cancelled) => {
+						if (endEvent.pointerId !== pointerId) return;
+						window.removeEventListener('pointermove', onPointerMove);
+						window.removeEventListener('pointerup', onPointerUp);
+						window.removeEventListener('pointercancel', onPointerCancel);
+						try {
+							if (handle.hasPointerCapture(pointerId)) {
+								handle.releasePointerCapture(pointerId);
+							}
+						} catch {}
+
+						row.classList.remove('is-dragging');
+						row.style.left = '';
+						row.style.top = '';
+						row.style.width = '';
+						row.style.height = '';
+						row.style.transform = '';
+						eventsList.classList.remove('is-reordering');
+
+						if (cancelled) {
+							placeholder.remove();
+							initialRows.forEach((r) => eventsList.appendChild(r));
+							return;
+						}
+
+						if (placeholder.parentNode === eventsList) {
+							eventsList.replaceChild(row, placeholder);
+						} else {
+							placeholder.remove();
+						}
+
+						const newRows = Array.from(eventsList.querySelectorAll('.admin-event-row'));
+						const newIds = newRows.map((r) => r.dataset.eventId || '');
+						if (newIds.join(',') === initialIds.join(',')) return;
+
+						// Optimistic UI update
+						applyRowOrderLabels(newRows);
+						syncDependentEventLists();
+
+						isSavingOrder = true;
+						setListStatus('Menyimpan urutan...');
+
+						const orders = newIds.map((id, idx) => ({ id, sort_order: idx + 1 }));
+						try {
+							const res = await fetch('/api/admin/events', {
+								method: 'PATCH',
+								headers: { 'Content-Type': 'application/json' },
+								body: JSON.stringify({ action: 'reorder', orders }),
+							});
+							const data = await res.json().catch(() => ({}));
+							if (!res.ok) {
+								throw new Error(data.error || 'Gagal menyimpan urutan.');
+							}
+							setListStatus('Urutan tersimpan', false, 2500);
+						} catch (err) {
+							initialRows.forEach((r) => eventsList.appendChild(r));
+							applyRowOrderLabels(initialRows, initialSortOrders);
+							syncDependentEventLists();
+							setListStatus(err?.message || 'Gagal menyimpan urutan. Posisi dikembalikan.', true);
+						} finally {
+							isSavingOrder = false;
+						}
+					};
+
+					const onPointerUp = (ev) => finishDrag(ev, false);
+					const onPointerCancel = (ev) => finishDrag(ev, true);
+
+					window.addEventListener('pointermove', onPointerMove);
+					window.addEventListener('pointerup', onPointerUp);
+					window.addEventListener('pointercancel', onPointerCancel);
 				});
 
 				async function compressToWebP(file) {

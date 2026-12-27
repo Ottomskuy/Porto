@@ -57,6 +57,40 @@ export const PATCH: APIRoute = async ({ request, cookies }) => {
 	if (!session?.client) return json({ error: 'Tidak terautentikasi.' }, 401);
 
 	const body = await request.json().catch(() => ({}));
+
+	if (body.action === 'reorder') {
+		const rawOrders = Array.isArray(body.orders) ? body.orders : [];
+		if (rawOrders.length === 0) {
+			return json({ error: 'Daftar urutan acara kosong.' }, 400);
+		}
+
+		const sanitized: Array<{ id: string; sort_order: number }> = [];
+		for (const item of rawOrders) {
+			const itemId = String(item?.id || '').trim();
+			const sortOrder = Number(item?.sort_order);
+			if (!itemId || !Number.isFinite(sortOrder)) {
+				return json({ error: 'Format urutan acara tidak valid.' }, 400);
+			}
+			sanitized.push({ id: itemId, sort_order: Math.trunc(sortOrder) });
+		}
+
+		const results = await Promise.all(
+			sanitized.map((item) =>
+				session.client
+					.from('events')
+					.update({ sort_order: item.sort_order })
+					.eq('id', item.id)
+			)
+		);
+
+		const failed = results.find((res) => res.error);
+		if (failed?.error) {
+			return json({ error: failed.error.message }, 400);
+		}
+
+		return json({ ok: true, orders: sanitized });
+	}
+
 	const id = String(body.id || '').trim();
 	if (!id) return json({ error: 'ID acara wajib diisi.' }, 400);
 
