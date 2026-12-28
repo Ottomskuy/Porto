@@ -76,8 +76,12 @@ const LOG_FILTER_KEY = 'porto-linimasa-filter';
 
 const galleryFilterButtons = Array.from(document.querySelectorAll('#gallery-filter .pill-btn'));
 const gallerySections = document.querySelectorAll('[data-event-section]');
+const initialAcaraParam =
+    document.body.dataset.page === 'galeri'
+        ? new URLSearchParams(window.location.search).get('acara')?.trim() || ''
+        : '';
 
-function applyGalleryFilter(target, { restore = false } = {}) {
+function applyGalleryFilter(target, { restore = false, fromQuery = false } = {}) {
     let photos = 0;
     let videos = 0;
     let activeLabel = '';
@@ -115,6 +119,8 @@ function applyGalleryFilter(target, { restore = false } = {}) {
             : `Menampilkan ${photos} foto${videoText} untuk ${activeLabel}`
     );
 
+    if (fromQuery) return;
+
     const firstVisible = document.querySelector('[data-event-section]:not(.is-hidden)');
     if (firstVisible && firstVisible.getBoundingClientRect().top < 0) {
         requestAnimationFrame(() => {
@@ -127,10 +133,14 @@ galleryFilterButtons.forEach((btn) => {
     btn.addEventListener('click', () => applyGalleryFilter(btn.dataset.event));
 });
 
-if (restoresState && galleryFilterButtons.length) {
-    const saved = store.get(GALLERY_FILTER_KEY);
-    if (saved && saved !== 'all' && galleryFilterButtons.some((b) => b.dataset.event === saved)) {
-        applyGalleryFilter(saved, { restore: true });
+if (galleryFilterButtons.length) {
+    if (initialAcaraParam && galleryFilterButtons.some((b) => b.dataset.event === initialAcaraParam)) {
+        applyGalleryFilter(initialAcaraParam, { fromQuery: true });
+    } else if (restoresState) {
+        const saved = store.get(GALLERY_FILTER_KEY);
+        if (saved && saved !== 'all' && galleryFilterButtons.some((b) => b.dataset.event === saved)) {
+            applyGalleryFilter(saved, { restore: true });
+        }
     }
 }
 

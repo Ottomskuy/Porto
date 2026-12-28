@@ -1,8 +1,12 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { getHighlightMedia } from '../lib/queries';
+import { getEvents, getHighlightMedia } from '../lib/queries';
 
-const dbHighlights = await getHighlightMedia();
+const [dbHighlights, dbEvents] = await Promise.all([getHighlightMedia(), getEvents()]);
+const knownGallerySlugs = new Set(
+	dbEvents.length > 0 ? dbEvents.map((ev) => ev.slug) : ['seminar', 'sor', 'recreation', 'kompi', 'fg']
+);
+const galleryHref = (slug: string) => (knownGallerySlugs.has(slug) ? `/galeri?acara=${encodeURIComponent(slug)}` : null);
 const fallbackHighlights = [
 	{
 		url: '/foto/RECREATION%202026/IMG_2561.webp',
@@ -96,50 +100,110 @@ const highlights =
 
 			<div class="well grained log-well">
 				<div class="log-list">
-					<article class="log-row" data-era="kampus">
-						<span class="log-row__year">2026</span>
-						<div class="log-row__main">
-							<h3>Seminar Karir 2026</h3>
-							<p>Bertugas sebagai Master of Ceremony (MC) memandu rangkaian acara seminar karier.</p>
-						</div>
-						<span class="log-row__tag">MC</span>
-					</article>
+					{galleryHref('seminar') ? (
+						<a class="log-row log-row--link" data-era="kampus" href={galleryHref('seminar')}>
+							<span class="log-row__year">2026</span>
+							<div class="log-row__main">
+								<h3>Seminar Karir 2026</h3>
+								<p>Bertugas sebagai Master of Ceremony (MC) memandu rangkaian acara seminar karier.</p>
+								<span class="log-row__hint">Lihat dokumentasi <span class="log-row__arrow" aria-hidden="true">→</span></span>
+							</div>
+							<span class="log-row__tag">MC</span>
+						</a>
+					) : (
+						<article class="log-row" data-era="kampus">
+							<span class="log-row__year">2026</span>
+							<div class="log-row__main">
+								<h3>Seminar Karir 2026</h3>
+								<p>Bertugas sebagai Master of Ceremony (MC) memandu rangkaian acara seminar karier.</p>
+							</div>
+							<span class="log-row__tag">MC</span>
+						</article>
+					)}
 
-					<article class="log-row" data-era="kampus">
-						<span class="log-row__year">2026</span>
-						<div class="log-row__main">
-							<h3>School of Research 2026</h3>
-							<p>Memimpin jalannya kepanitiaan sebagai Ketua Pelaksana kegiatan riset mahasiswa.</p>
-						</div>
-						<span class="log-row__tag">Ketua Pelaksana</span>
-					</article>
+					{galleryHref('sor') ? (
+						<a class="log-row log-row--link" data-era="kampus" href={galleryHref('sor')}>
+							<span class="log-row__year">2026</span>
+							<div class="log-row__main">
+								<h3>School of Research 2026</h3>
+								<p>Memimpin jalannya kepanitiaan sebagai Ketua Pelaksana kegiatan riset mahasiswa.</p>
+								<span class="log-row__hint">Lihat dokumentasi <span class="log-row__arrow" aria-hidden="true">→</span></span>
+							</div>
+							<span class="log-row__tag">Ketua Pelaksana</span>
+						</a>
+					) : (
+						<article class="log-row" data-era="kampus">
+							<span class="log-row__year">2026</span>
+							<div class="log-row__main">
+								<h3>School of Research 2026</h3>
+								<p>Memimpin jalannya kepanitiaan sebagai Ketua Pelaksana kegiatan riset mahasiswa.</p>
+							</div>
+							<span class="log-row__tag">Ketua Pelaksana</span>
+						</article>
+					)}
 
-					<article class="log-row" data-era="kampus">
-						<span class="log-row__year">2026</span>
-						<div class="log-row__main">
-							<h3>RECREATION 2026</h3>
-							<p>Bertugas sebagai Master of Ceremony (MC) pada acara bertema Past Vision, Future Innovation.</p>
-						</div>
-						<span class="log-row__tag">MC</span>
-					</article>
+					{galleryHref('recreation') ? (
+						<a class="log-row log-row--link" data-era="kampus" href={galleryHref('recreation')}>
+							<span class="log-row__year">2026</span>
+							<div class="log-row__main">
+								<h3>RECREATION 2026</h3>
+								<p>Bertugas sebagai Master of Ceremony (MC) pada acara bertema Past Vision, Future Innovation.</p>
+								<span class="log-row__hint">Lihat dokumentasi <span class="log-row__arrow" aria-hidden="true">→</span></span>
+							</div>
+							<span class="log-row__tag">MC</span>
+						</a>
+					) : (
+						<article class="log-row" data-era="kampus">
+							<span class="log-row__year">2026</span>
+							<div class="log-row__main">
+								<h3>RECREATION 2026</h3>
+								<p>Bertugas sebagai Master of Ceremony (MC) pada acara bertema Past Vision, Future Innovation.</p>
+							</div>
+							<span class="log-row__tag">MC</span>
+						</article>
+					)}
 
-					<article class="log-row" data-era="kampus">
-						<span class="log-row__year">2026</span>
-						<div class="log-row__main">
-							<h3>KOMPI CUP 2026</h3>
-							<p>Staf Muda Divisi Acara himpunan sekaligus memandu jalannya kegiatan sebagai MC di lapangan.</p>
-						</div>
-						<span class="log-row__tag">Divisi Acara dan MC</span>
-					</article>
+					{galleryHref('kompi') ? (
+						<a class="log-row log-row--link" data-era="kampus" href={galleryHref('kompi')}>
+							<span class="log-row__year">2026</span>
+							<div class="log-row__main">
+								<h3>KOMPI CUP 2026</h3>
+								<p>Staf Muda Divisi Acara himpunan sekaligus memandu jalannya kegiatan sebagai MC di lapangan.</p>
+								<span class="log-row__hint">Lihat dokumentasi <span class="log-row__arrow" aria-hidden="true">→</span></span>
+							</div>
+							<span class="log-row__tag">Divisi Acara dan MC</span>
+						</a>
+					) : (
+						<article class="log-row" data-era="kampus">
+							<span class="log-row__year">2026</span>
+							<div class="log-row__main">
+								<h3>KOMPI CUP 2026</h3>
+								<p>Staf Muda Divisi Acara himpunan sekaligus memandu jalannya kegiatan sebagai MC di lapangan.</p>
+							</div>
+							<span class="log-row__tag">Divisi Acara dan MC</span>
+						</article>
+					)}
 
-					<article class="log-row" data-era="kampus">
-						<span class="log-row__year">2026</span>
-						<div class="log-row__main">
-							<h3>FG KOMPI 2026</h3>
-							<p>Memandu rangkaian acara FG KOMPI 2026 sebagai Master of Ceremony (MC).</p>
-						</div>
-						<span class="log-row__tag">MC</span>
-					</article>
+					{galleryHref('fg') ? (
+						<a class="log-row log-row--link" data-era="kampus" href={galleryHref('fg')}>
+							<span class="log-row__year">2026</span>
+							<div class="log-row__main">
+								<h3>FG KOMPI 2026</h3>
+								<p>Memandu rangkaian acara FG KOMPI 2026 sebagai Master of Ceremony (MC).</p>
+								<span class="log-row__hint">Lihat dokumentasi <span class="log-row__arrow" aria-hidden="true">→</span></span>
+							</div>
+							<span class="log-row__tag">MC</span>
+						</a>
+					) : (
+						<article class="log-row" data-era="kampus">
+							<span class="log-row__year">2026</span>
+							<div class="log-row__main">
+								<h3>FG KOMPI 2026</h3>
+								<p>Memandu rangkaian acara FG KOMPI 2026 sebagai Master of Ceremony (MC).</p>
+							</div>
+							<span class="log-row__tag">MC</span>
+						</article>
+					)}
 
 					<article class="log-row" data-era="sma">
 						<span class="log-row__year">2022 sampai 2024</span>
