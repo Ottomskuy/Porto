@@ -3,12 +3,24 @@ import '../styles/style.css';
 
 interface Props {
 	title: string;
-	description: string;
+	description?: string;
+	ogImage?: string;
+	ogImageAlt?: string;
 	mainClass?: string;
 	page?: 'home' | 'galeri';
 }
 
-const { title, description, mainClass, page = 'home' } = Astro.props;
+const SITE_URL = 'https://eng-tirta.vercel.app';
+const {
+	title,
+	description = 'Arsip dokumentasi kegiatan Erlangga Tirtamadani: peran MC, kepanitiaan Teknik Komputer Undip, musik, dan organisasi.',
+	ogImage = '/og-cover.jpg',
+	ogImageAlt = 'Dokumentasi Erlangga Tirtamadani pada kegiatan School of Research 2026',
+	mainClass,
+	page = 'home',
+} = Astro.props;
+const ogImageUrl = ogImage.startsWith('http') ? ogImage : `${SITE_URL}${ogImage.startsWith('/') ? ogImage : `/${ogImage}`}`;
+const canonicalUrl = `${SITE_URL}/`;
 const isHome = page === 'home';
 const isGaleri = page === 'galeri';
 ---
@@ -18,8 +30,32 @@ const isGaleri = page === 'galeri';
 <head>
 	<meta charset="UTF-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-	<meta name="description" content={description} />
 	<title>{title}</title>
+	<meta name="description" content={description} />
+	<link rel="canonical" href={canonicalUrl} />
+
+	<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+	<link rel="icon" href="/favicon.ico" sizes="32x32" />
+	<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+	<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#080504" />
+	<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f1eadc" />
+
+	<meta property="og:type" content="website" />
+	<meta property="og:site_name" content="Erlangga Tirtamadani" />
+	<meta property="og:locale" content="id_ID" />
+	<meta property="og:url" content={canonicalUrl} />
+	<meta property="og:title" content={title} />
+	<meta property="og:description" content={description} />
+	<meta property="og:image" content={ogImageUrl} />
+	<meta property="og:image:width" content="1200" />
+	<meta property="og:image:height" content="630" />
+	<meta property="og:image:alt" content={ogImageAlt} />
+
+	<meta name="twitter:card" content="summary_large_image" />
+	<meta name="twitter:title" content={title} />
+	<meta name="twitter:description" content={description} />
+	<meta name="twitter:image" content={ogImageUrl} />
+
 	<link rel="preconnect" href="https://fonts.googleapis.com" />
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 	<link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
