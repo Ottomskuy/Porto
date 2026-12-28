@@ -1,12 +1,20 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { getEvents, getHighlightMedia } from '../lib/queries';
+import {
+	DEFAULT_SMA_EVENTS,
+	getEventIdsWithMedia,
+	getEvents,
+	getHighlightMedia,
+	getSiteSettings,
+} from '../lib/queries';
 
-const [dbHighlights, dbEvents] = await Promise.all([getHighlightMedia(), getEvents()]);
-const knownGallerySlugs = new Set(
-	dbEvents.length > 0 ? dbEvents.map((ev) => ev.slug) : ['seminar', 'sor', 'recreation', 'kompi', 'fg']
-);
-const galleryHref = (slug: string) => (knownGallerySlugs.has(slug) ? `/galeri?acara=${encodeURIComponent(slug)}` : null);
+const [dbHighlights, dbEvents, eventIdsWithMedia, settings] = await Promise.all([
+	getHighlightMedia(),
+	getEvents(),
+	getEventIdsWithMedia(),
+	getSiteSettings(),
+]);
+
 const fallbackHighlights = [
 	{
 		url: '/foto/RECREATION%202026/IMG_2561.webp',
@@ -62,6 +70,116 @@ const highlights =
 				height: item.height || 533,
 			}))
 		: fallbackHighlights;
+
+const FALLBACK_KAMPUS_COPY: Record<string, { description: string; tag: string; yearLabel: string }> = {
+	seminar: {
+		description: 'Bertugas sebagai Master of Ceremony (MC) memandu rangkaian acara seminar karier.',
+		tag: 'MC',
+		yearLabel: '2026',
+	},
+	sor: {
+		description: 'Memimpin jalannya kepanitiaan sebagai Ketua Pelaksana kegiatan riset mahasiswa.',
+		tag: 'Ketua Pelaksana',
+		yearLabel: '2026',
+	},
+	recreation: {
+		description: 'Bertugas sebagai Master of Ceremony (MC) pada acara bertema Past Vision, Future Innovation.',
+		tag: 'MC',
+		yearLabel: '2026',
+	},
+	kompi: {
+		description: 'Staf Muda Divisi Acara himpunan sekaligus memandu jalannya kegiatan sebagai MC di lapangan.',
+		tag: 'Divisi Acara dan MC',
+		yearLabel: '2026',
+	},
+	fg: {
+		description: 'Memandu rangkaian acara FG KOMPI 2026 sebagai Master of Ceremony (MC).',
+		tag: 'MC',
+		yearLabel: '2026',
+	},
+};
+
+const FALLBACK_SMA_YEAR_BY_SLUG: Record<string, string> = {
+	'musik-castra-jayecwara': '2022 sampai 2024',
+	'rohis-mpk-lomba-itb': '2022 sampai 2025',
+};
+
+function formatRoleTag(role: string | null | undefined, fallback?: string): string {
+	if (fallback) return fallback;
+	const clean = (role || '')
+		.replace(/^Peran:\s*/i, '')
+		.replace(/\.$/, '')
+		.trim();
+	if (!clean) return 'Kegiatan';
+	if (/Master of Ceremony/i.test(clean) && !/Divisi Acara/i.test(clean)) return 'MC';
+	if (/Divisi Acara/i.test(clean) && /MC/i.test(clean)) return 'Divisi Acara dan MC';
+	return clean.length > 28 ? `${clean.slice(0, 26)}…` : clean;
+}
+
+interface TimelineRow {
+	era: 'kampus' | 'sma';
+	yearLabel: string;
+	title: string;
+	description: string;
+	tag: string;
+	href: string | null;
+}
+
+const timelineRows: TimelineRow[] = [];
+
+if (dbEvents.length > 0) {
+	const hasMediaData = eventIdsWithMedia.size > 0;
+	for (const ev of dbEvents) {
+		const era: 'kampus' | 'sma' = ev.category === 'sma' ? 'sma' : 'kampus';
+		const kampusCopy = FALLBACK_KAMPUS_COPY[ev.slug];
+		const yearLabel =
+			FALLBACK_SMA_YEAR_BY_SLUG[ev.slug] ||
+			(ev.year ? String(ev.year) : kampusCopy?.yearLabel || (era === 'sma' ? '2022–2025' : '2026'));
+		const description = ev.summary?.trim() || kampusCopy?.description || ev.role_description?.trim() || '';
+		const tag = formatRoleTag(ev.role_description, kampusCopy?.tag);
+		const hasDocs = hasMediaData ? eventIdsWithMedia.has(ev.id) : Boolean(kampusCopy);
+		timelineRows.push({
+			era,
+			yearLabel,
+			title: ev.title,
+			description,
+			tag,
+			href: hasDocs ? `/galeri?acara=${encodeURIComponent(ev.slug)}` : null,
+		});
+	}
+} else {
+	for (const [slug, copy] of Object.entries(FALLBACK_KAMPUS_COPY)) {
+		const titleMap: Record<string, string> = {
+			seminar: 'Seminar Karir 2026',
+			sor: 'School of Research 2026',
+			recreation: 'RECREATION 2026',
+			kompi: 'KOMPI CUP 2026',
+			fg: 'FG KOMPI 2026',
+		};
+		timelineRows.push({
+			era: 'kampus',
+			yearLabel: copy.yearLabel,
+			title: titleMap[slug] || slug,
+			description: copy.description,
+			tag: copy.tag,
+			href: `/galeri?acara=${encodeURIComponent(slug)}`,
+		});
+	}
+}
+
+const hasDbSma = dbEvents.some((ev) => ev.category === 'sma');
+if (!hasDbSma) {
+	for (const sma of DEFAULT_SMA_EVENTS) {
+		timelineRows.push({
+			era: 'sma',
+			yearLabel: sma.year_label,
+			title: sma.title,
+			description: sma.summary,
+			tag: sma.role_description,
+			href: null,
+		});
+	}
+}
 ---
 
 <BaseLayout
@@ -70,12 +188,19 @@ const highlights =
 	page="home"
 >
 	<section class="hero" id="top">
-		<img class="hero__bg" src="/foto/RECREATION%202026/IMG_2561.webp" alt="Erlangga Tirtamadani bertugas sebagai Master of Ceremony di RECREATION 2026" width="1600" height="1067" fetchpriority="high" />
+		<img
+			class="hero__bg"
+			src={settings.hero_image_url}
+			alt={settings.hero_image_alt}
+			width="1600"
+			height="1067"
+			fetchpriority="high"
+		/>
 		<div class="hero__scrim" aria-hidden="true"></div>
 		<div class="container hero__inner">
 			<div class="hero__copy">
-				<h1 class="hero__title">Dokumentasi kegiatan dan perjalanan.</h1>
-				<p class="lead hero__lead">Catatan peran MC, kepanitiaan Teknik Komputer Undip, musik, dan organisasi sejak 2022.</p>
+				<h1 class="hero__title">{settings.hero_title}</h1>
+				<p class="lead hero__lead">{settings.hero_subtitle}</p>
 				<div class="hero__actions">
 					<a class="btn btn--primary" href="#dokumentasi">Lihat dokumentasi</a>
 					<a class="btn btn--secondary" href="#linimasa">Baca linimasa</a>
@@ -100,128 +225,28 @@ const highlights =
 
 			<div class="well grained log-well">
 				<div class="log-list">
-					{galleryHref('seminar') ? (
-						<a class="log-row log-row--link" data-era="kampus" href={galleryHref('seminar')}>
-							<span class="log-row__year">2026</span>
-							<div class="log-row__main">
-								<h3>Seminar Karir 2026</h3>
-								<p>Bertugas sebagai Master of Ceremony (MC) memandu rangkaian acara seminar karier.</p>
-								<span class="log-row__hint">Lihat dokumentasi <span class="log-row__arrow" aria-hidden="true">→</span></span>
-							</div>
-							<span class="log-row__tag">MC</span>
-						</a>
-					) : (
-						<article class="log-row" data-era="kampus">
-							<span class="log-row__year">2026</span>
-							<div class="log-row__main">
-								<h3>Seminar Karir 2026</h3>
-								<p>Bertugas sebagai Master of Ceremony (MC) memandu rangkaian acara seminar karier.</p>
-							</div>
-							<span class="log-row__tag">MC</span>
-						</article>
+					{timelineRows.map((row) =>
+						row.href ? (
+							<a class="log-row log-row--link" data-era={row.era} href={row.href}>
+								<span class="log-row__year">{row.yearLabel}</span>
+								<div class="log-row__main">
+									<h3>{row.title}</h3>
+									<p>{row.description}</p>
+									<span class="log-row__hint">Lihat dokumentasi <span class="log-row__arrow" aria-hidden="true">→</span></span>
+								</div>
+								<span class="log-row__tag">{row.tag}</span>
+							</a>
+						) : (
+							<article class="log-row" data-era={row.era}>
+								<span class="log-row__year">{row.yearLabel}</span>
+								<div class="log-row__main">
+									<h3>{row.title}</h3>
+									<p>{row.description}</p>
+								</div>
+								<span class="log-row__tag">{row.tag}</span>
+							</article>
+						)
 					)}
-
-					{galleryHref('sor') ? (
-						<a class="log-row log-row--link" data-era="kampus" href={galleryHref('sor')}>
-							<span class="log-row__year">2026</span>
-							<div class="log-row__main">
-								<h3>School of Research 2026</h3>
-								<p>Memimpin jalannya kepanitiaan sebagai Ketua Pelaksana kegiatan riset mahasiswa.</p>
-								<span class="log-row__hint">Lihat dokumentasi <span class="log-row__arrow" aria-hidden="true">→</span></span>
-							</div>
-							<span class="log-row__tag">Ketua Pelaksana</span>
-						</a>
-					) : (
-						<article class="log-row" data-era="kampus">
-							<span class="log-row__year">2026</span>
-							<div class="log-row__main">
-								<h3>School of Research 2026</h3>
-								<p>Memimpin jalannya kepanitiaan sebagai Ketua Pelaksana kegiatan riset mahasiswa.</p>
-							</div>
-							<span class="log-row__tag">Ketua Pelaksana</span>
-						</article>
-					)}
-
-					{galleryHref('recreation') ? (
-						<a class="log-row log-row--link" data-era="kampus" href={galleryHref('recreation')}>
-							<span class="log-row__year">2026</span>
-							<div class="log-row__main">
-								<h3>RECREATION 2026</h3>
-								<p>Bertugas sebagai Master of Ceremony (MC) pada acara bertema Past Vision, Future Innovation.</p>
-								<span class="log-row__hint">Lihat dokumentasi <span class="log-row__arrow" aria-hidden="true">→</span></span>
-							</div>
-							<span class="log-row__tag">MC</span>
-						</a>
-					) : (
-						<article class="log-row" data-era="kampus">
-							<span class="log-row__year">2026</span>
-							<div class="log-row__main">
-								<h3>RECREATION 2026</h3>
-								<p>Bertugas sebagai Master of Ceremony (MC) pada acara bertema Past Vision, Future Innovation.</p>
-							</div>
-							<span class="log-row__tag">MC</span>
-						</article>
-					)}
-
-					{galleryHref('kompi') ? (
-						<a class="log-row log-row--link" data-era="kampus" href={galleryHref('kompi')}>
-							<span class="log-row__year">2026</span>
-							<div class="log-row__main">
-								<h3>KOMPI CUP 2026</h3>
-								<p>Staf Muda Divisi Acara himpunan sekaligus memandu jalannya kegiatan sebagai MC di lapangan.</p>
-								<span class="log-row__hint">Lihat dokumentasi <span class="log-row__arrow" aria-hidden="true">→</span></span>
-							</div>
-							<span class="log-row__tag">Divisi Acara dan MC</span>
-						</a>
-					) : (
-						<article class="log-row" data-era="kampus">
-							<span class="log-row__year">2026</span>
-							<div class="log-row__main">
-								<h3>KOMPI CUP 2026</h3>
-								<p>Staf Muda Divisi Acara himpunan sekaligus memandu jalannya kegiatan sebagai MC di lapangan.</p>
-							</div>
-							<span class="log-row__tag">Divisi Acara dan MC</span>
-						</article>
-					)}
-
-					{galleryHref('fg') ? (
-						<a class="log-row log-row--link" data-era="kampus" href={galleryHref('fg')}>
-							<span class="log-row__year">2026</span>
-							<div class="log-row__main">
-								<h3>FG KOMPI 2026</h3>
-								<p>Memandu rangkaian acara FG KOMPI 2026 sebagai Master of Ceremony (MC).</p>
-								<span class="log-row__hint">Lihat dokumentasi <span class="log-row__arrow" aria-hidden="true">→</span></span>
-							</div>
-							<span class="log-row__tag">MC</span>
-						</a>
-					) : (
-						<article class="log-row" data-era="kampus">
-							<span class="log-row__year">2026</span>
-							<div class="log-row__main">
-								<h3>FG KOMPI 2026</h3>
-								<p>Memandu rangkaian acara FG KOMPI 2026 sebagai Master of Ceremony (MC).</p>
-							</div>
-							<span class="log-row__tag">MC</span>
-						</article>
-					)}
-
-					<article class="log-row" data-era="sma">
-						<span class="log-row__year">2022 sampai 2024</span>
-						<div class="log-row__main">
-							<h3>Musik Castra Jayecwara</h3>
-							<p>Ketua Ekstrakurikuler Musik (2023 sampai 2024) dan personel inti band sebagai drummer serta gitaris di Srawung Fest, Smansaday, Bulan Bahasa, dan Wisuda.</p>
-						</div>
-						<span class="log-row__tag">Musik</span>
-					</article>
-
-					<article class="log-row" data-era="sma">
-						<span class="log-row__year">2022 sampai 2025</span>
-						<div class="log-row__main">
-							<h3>Rohis Al-Izzah, MPK, dan Lomba ITB</h3>
-							<p>Ketua Departemen Kesenian Rebana Rohis Al-Izzah, Anggota Bidang Aspirasi MPK SMAN 1 Pati, dan Juara 3 Geology Student Competition ITB 2024.</p>
-						</div>
-						<span class="log-row__tag">Organisasi</span>
-					</article>
 				</div>
 			</div>
 		</div>
@@ -252,22 +277,12 @@ const highlights =
 			<div class="well grained about-card">
 				<h2>Pendidikan dan Prestasi</h2>
 				<dl class="plain-dl">
-					<div class="plain-dl__row">
-						<dt>2025 sampai sekarang</dt>
-						<dd>Universitas Diponegoro, Teknik Komputer</dd>
-					</div>
-					<div class="plain-dl__row">
-						<dt>2022 sampai 2024</dt>
-						<dd>SMAN 1 Pati. Eligible 45, yaitu peringkat 45 besar paralel untuk jalur SNBP (rata-rata&nbsp;92,8/100)</dd>
-					</div>
-					<div class="plain-dl__row">
-						<dt>2014 sampai 2019</dt>
-						<dd>Kursus Musik Staccato Pati (drum dan gitar)</dd>
-					</div>
-					<div class="plain-dl__row">
-						<dt>2024</dt>
-						<dd>Juara 3 Geology Student Competition ITB, Essay dan Infografik</dd>
-					</div>
+					{settings.about_items.map((item) => (
+						<div class="plain-dl__row">
+							<dt>{item.label}</dt>
+							<dd>{item.value}</dd>
+						</div>
+					))}
 				</dl>
 			</div>
 

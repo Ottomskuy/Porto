@@ -1,7 +1,14 @@
 ---
 import AdminLayout from '../layouts/AdminLayout.astro';
 import { getAdminSession } from '../lib/supabase';
-import type { EventRow, MediaRow } from '../lib/queries';
+import {
+	DEFAULT_SITE_SETTINGS,
+	DEFAULT_SMA_EVENTS,
+	type AboutItem,
+	type EventRow,
+	type MediaRow,
+	type SiteSettings,
+} from '../lib/queries';
 
 export const prerender = false;
 
@@ -14,11 +21,20 @@ interface AdminEventRow extends EventRow {
 	summary: string | null;
 }
 
+interface PageViewRow {
+	key: string;
+	label: string | null;
+	category: string | null;
+	views: number;
+}
+
 let events: AdminEventRow[] = [];
 let mediaList: MediaRow[] = [];
+let pageViews: PageViewRow[] = [];
+let siteSettings: SiteSettings = { ...DEFAULT_SITE_SETTINGS, about_items: [...DEFAULT_SITE_SETTINGS.about_items] };
 
 if (session?.client) {
-	const [evRes, mediaRes] = await Promise.all([
+	const [evRes, mediaRes, settingsRes, viewsRes] = await Promise.all([
 		session.client
 			.from('events')
 			.select('id, slug, title, role_description, category, year, summary, sort_order')
@@ -27,10 +43,42 @@ if (session?.client) {
 			.from('media')
 			.select('id, event_id, media_type, url, poster_url, caption, width, height, is_highlight, sort_order, events(slug, title)')
 			.order('sort_order', { ascending: true }),
+		session.client
+			.from('site_settings')
+			.select('hero_title, hero_subtitle, hero_image_url, hero_image_alt, about_items')
+			.eq('id', 1)
+			.maybeSingle(),
+		session.client
+			.from('page_views')
+			.select('key, label, category, views')
+			.order('views', { ascending: false }),
 	]);
 	events = (evRes.data as AdminEventRow[]) || [];
 	mediaList = (mediaRes.data as unknown as MediaRow[]) || [];
+	pageViews = (viewsRes.data as PageViewRow[]) || [];
+
+	if (settingsRes.data) {
+		const rawAbout = Array.isArray(settingsRes.data.about_items)
+			? (settingsRes.data.about_items as AboutItem[]).filter((i) => i && (i.label?.trim() || i.value?.trim()))
+			: [];
+		siteSettings = {
+			hero_title: settingsRes.data.hero_title?.trim() || DEFAULT_SITE_SETTINGS.hero_title,
+			hero_subtitle: settingsRes.data.hero_subtitle?.trim() || DEFAULT_SITE_SETTINGS.hero_subtitle,
+			hero_image_url: settingsRes.data.hero_image_url?.trim() || DEFAULT_SITE_SETTINGS.hero_image_url,
+			hero_image_alt: settingsRes.data.hero_image_alt?.trim() || DEFAULT_SITE_SETTINGS.hero_image_alt,
+			about_items: rawAbout.length > 0 ? rawAbout : DEFAULT_SITE_SETTINGS.about_items,
+		};
+	}
 }
+
+const homeViews = pageViews.find((v) => v.key === 'page:home')?.views ?? 0;
+const galeriViews = pageViews.find((v) => v.key === 'page:galeri')?.views ?? 0;
+const eventViews = pageViews
+	.filter((v) => v.category === 'event' || v.key.startsWith('event:'))
+	.sort((a, b) => (b.views || 0) - (a.views || 0));
+
+const hasSmaEvents = events.some((ev) => ev.category === 'sma');
+const galleryImages = mediaList.filter((m) => m.media_type === 'image');
 
 const mediaByEvent = new Map<string, MediaRow[]>();
 for (const item of mediaList) {
@@ -68,10 +116,133 @@ for (const item of mediaList) {
 				<section class="well grained admin-card">
 					<div class="admin-section-head">
 						<div>
-							<h1>Kelola Acara</h1>
+							<h1>Statistik Kunjungan</h1>
+							<p class="lead">Ringkasan kunjungan pengunjung publik (kunjungan admin tidak dihitung).</p>
+						</div>
+						<button type="button" class="pill-btn admin-btn-danger" id="reset-views-btn">Reset Statistik</button>
+					</div>
+
+					<div class="admin-stats-grid">
+						<div class="admin-stat-box">
+							<span class="admin-stat-label">Beranda</span>
+							<strong class="admin-stat-value" id="stat-home-views">{homeViews}</strong>
+						</div>
+						<div class="admin-stat-box">
+							<span class="admin-stat-label">Galeri Lengkap</span>
+							<strong class="admin-stat-value" id="stat-galeri-views">{galeriViews}</strong>
+						</div>
+					</div>
+
+					<div class="admin-stat-events">
+						<span class="admin-stat-events__title">Kunjungan per Acara</span>
+						<ul class="admin-stat-events__list" id="stat-event-views">
+							{eventViews.length > 0 ? (
+								eventViews.map((ev) => (
+									<li class="admin-stat-events__row">
+										<span>{ev.label || ev.key.replace(/^event:/, '')}</span>
+										<strong>{ev.views}</strong>
+									</li>
+								))
+							) : (
+								<li class="lead">Belum ada kunjungan acara tercatat.</li>
+							)}
+						</ul>
+					</div>
+
+					<p class="admin-status" id="stats-status" role="status" aria-live="polite"></p>
+				</section>
+
+				<details class="well grained admin-card admin-details">
+					<summary class="admin-details__summary">
+						<div>
+							<h2>Pengaturan Beranda (Hero & Tentang)</h2>
+							<p class="lead">Ubah foto hero, teks pembuka, dan daftar pendidikan/prestasi.</p>
+						</div>
+						<span class="admin-details__caret" aria-hidden="true">▾</span>
+					</summary>
+
+					<form class="admin-form" id="settings-form">
+						<div class="admin-hero-preview">
+							<img id="settings-hero-preview" src={siteSettings.hero_image_url} alt={siteSettings.hero_image_alt} />
+						</div>
+
+						<input type="hidden" id="settings-hero-url" value={siteSettings.hero_image_url} />
+
+						<div class="admin-grid-2">
+							<div class="admin-field">
+								<label for="settings-hero-select">Pilih dari foto galeri</label>
+								<select class="admin-select" id="settings-hero-select">
+									<option value="">— Pertahankan foto aktif —</option>
+									{galleryImages.map((img) => (
+										<option value={img.url} selected={img.url === siteSettings.hero_image_url}>
+											{(img.events?.title ? `${img.events.title} · ` : '') + (img.caption || 'Foto galeri')}
+										</option>
+									))}
+								</select>
+							</div>
+							<div class="admin-field">
+								<label for="settings-hero-file">Atau upload foto Hero baru (WebP maks. 1920px)</label>
+								<input class="admin-input" id="settings-hero-file" type="file" accept="image/*" />
+							</div>
+						</div>
+
+						<div class="admin-field">
+							<label for="settings-hero-title">Judul Hero</label>
+							<input class="admin-input" id="settings-hero-title" required value={siteSettings.hero_title} />
+						</div>
+
+						<div class="admin-field">
+							<label for="settings-hero-subtitle">Subjudul Hero</label>
+							<textarea class="admin-textarea" id="settings-hero-subtitle" required>{siteSettings.hero_subtitle}</textarea>
+						</div>
+
+						<div class="admin-field">
+							<label for="settings-hero-alt">Alt Text Foto Hero</label>
+							<input class="admin-input" id="settings-hero-alt" value={siteSettings.hero_image_alt} />
+						</div>
+
+						<div class="admin-about-editor">
+							<div class="admin-section-head">
+								<label>Daftar Pendidikan & Prestasi (#tentang)</label>
+								<button type="button" class="pill-btn" id="add-about-row">+ Tambah Baris</button>
+							</div>
+							<div class="admin-about-editor" id="about-items-list">
+								{siteSettings.about_items.map((item) => (
+									<div class="admin-about-row">
+										<input type="text" class="admin-input js-about-label" placeholder="Tahun / Label" value={item.label} />
+										<input type="text" class="admin-input js-about-value" placeholder="Keterangan" value={item.value} />
+										<button type="button" class="admin-queue-remove js-remove-about" aria-label="Hapus baris">×</button>
+									</div>
+								))}
+							</div>
+						</div>
+
+						<p class="admin-status" id="settings-status" role="status" aria-live="polite"></p>
+						<div class="admin-row-actions">
+							<button type="submit" class="btn btn--primary" id="settings-submit">Simpan Pengaturan</button>
+						</div>
+					</form>
+				</details>
+
+				<section class="well grained admin-card">
+					<div class="admin-section-head">
+						<div>
+							<h2>Kelola Acara</h2>
 							<p class="lead">Tarik ikon titik untuk mengubah urutan, atau tambah dan sunting acara.</p>
 						</div>
-						<button type="button" class="btn btn--primary" id="open-add-event">+ Tambah Acara</button>
+						<div class="admin-row-actions">
+							{!hasSmaEvents && (
+								<button
+									type="button"
+									class="btn btn--secondary"
+									id="import-sma-btn"
+									data-sma-defaults={JSON.stringify(DEFAULT_SMA_EVENTS)}
+								>
+									Impor 2 Catatan SMA Awal
+								</button>
+							)}
+							<button type="button" class="btn btn--primary" id="open-add-event">+ Tambah Acara</button>
+						</div>
 					</div>
 
 					<p class="admin-status" id="events-list-status" role="status" aria-live="polite"></p>
@@ -183,7 +354,7 @@ for (const item of mediaList) {
 				<section class="well grained admin-card">
 					<div>
 						<h2>Upload Foto & Video</h2>
-						<p class="lead">Gambar otomatis dikonversi ke WebP (maks. 1600px, kualitas 0.82) sebelum dikirim.</p>
+						<p class="lead">Pilih satu atau banyak file, isi caption per item, lalu unggah. Gambar otomatis dikonversi ke WebP (maks. 1600px, kualitas 0.82).</p>
 					</div>
 
 					<form class="admin-form" id="upload-form">
@@ -197,39 +368,86 @@ for (const item of mediaList) {
 								</select>
 							</div>
 							<div class="admin-field">
-								<label for="upload-caption">Keterangan (caption)</label>
-								<input class="admin-input" id="upload-caption" placeholder="RECREATION 2026, sesi acara" />
+								<label for="upload-files">Pilih file (foto atau video MP4)</label>
+								<input class="admin-input" id="upload-files" type="file" accept="image/*,video/mp4" multiple />
 							</div>
 						</div>
-						<div class="admin-field">
-							<label for="upload-files">Pilih file (foto atau video MP4)</label>
-							<input class="admin-input" id="upload-files" type="file" accept="image/*,video/mp4" multiple required />
+
+						<div class="admin-upload-queue" id="upload-queue" hidden></div>
+
+						<div class="admin-progress" id="upload-progress" hidden>
+							<div class="admin-progress__bar" id="upload-progress-bar"></div>
 						</div>
-						<label class="admin-checkbox">
-							<input type="checkbox" id="upload-highlight" />
-							<span>Tampilkan di Sorotan Beranda</span>
-						</label>
+
 						<p class="admin-status" id="upload-status" role="status" aria-live="polite"></p>
-						<button type="submit" class="btn btn--primary" id="upload-submit">Unggah media</button>
+						<div class="admin-row-actions">
+							<button type="submit" class="btn btn--primary" id="upload-submit">Unggah media</button>
+							<button type="button" class="btn btn--secondary" id="upload-clear" hidden>Bersihkan antrean</button>
+						</div>
 					</form>
 				</section>
 
 				<section class="well grained admin-card">
 					<div>
 						<h2>Daftar Media per Acara</h2>
-						<p class="lead">Kelola sorotan beranda dan hapus media yang tidak diperlukan.</p>
+						<p class="lead">Saring berdasarkan acara atau sorotan, tarik ikon titik untuk mengubah urutan dalam acara yang sama, atau sunting detail media.</p>
 					</div>
+
+					<div class="admin-media-toolbar">
+						<select class="admin-select" id="media-filter-event" aria-label="Filter acara media">
+							<option value="all">Semua Acara</option>
+							{events.map((ev) => (
+								<option value={ev.id}>{ev.title}</option>
+							))}
+						</select>
+						<button type="button" class="pill-btn" id="media-filter-highlight" aria-pressed="false">
+							Hanya Sorotan
+						</button>
+						<p class="admin-media-summary" id="media-filter-summary" aria-live="polite">
+							Menampilkan {mediaList.length} dari {mediaList.length} media
+						</p>
+					</div>
+
+					<p class="admin-status" id="media-list-status" role="status" aria-live="polite"></p>
 
 					<div class="admin-media-groups" id="media-groups">
 						{events.map((ev) => {
 							const items = mediaByEvent.get(ev.id) || [];
 							return (
-								<div data-media-group={ev.id} data-media-count={items.length}>
+								<div class="admin-media-group" data-media-group={ev.id} data-event-title={ev.title} data-media-count={items.length}>
 									<h3 class="js-media-group-title">{ev.title} ({items.length})</h3>
 									{items.length > 0 ? (
-										<div class="admin-media-grid">
+										<div class="admin-media-grid" data-event-id={ev.id}>
 											{items.map((item) => (
-												<div class="admin-media-item" data-media-id={item.id}>
+												<div
+													class="admin-media-item"
+													data-media-id={item.id}
+													data-event-id={item.event_id}
+													data-media-type={item.media_type}
+													data-url={item.url}
+													data-poster-url={item.poster_url || ''}
+													data-caption={item.caption || ''}
+													data-highlight={String(Boolean(item.is_highlight))}
+													data-sort={item.sort_order}
+												>
+													<div class="admin-media-item__head">
+														<button
+															type="button"
+															class="admin-drag-handle js-media-drag-handle"
+															aria-label={`Geser urutan ${item.caption || ev.title}`}
+															title="Tarik untuk mengubah urutan"
+														>
+															<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+																<circle cx="5.5" cy="3.5" r="1.35" />
+																<circle cx="10.5" cy="3.5" r="1.35" />
+																<circle cx="5.5" cy="8" r="1.35" />
+																<circle cx="10.5" cy="8" r="1.35" />
+																<circle cx="5.5" cy="12.5" r="1.35" />
+																<circle cx="10.5" cy="12.5" r="1.35" />
+															</svg>
+														</button>
+														<span class="admin-media-order js-media-order">#{item.sort_order}</span>
+													</div>
 													{item.media_type === 'video' ? (
 														<video class="admin-media-thumb" controls preload="metadata" poster={item.poster_url || undefined}>
 															<source src={item.url} type="video/mp4" />
@@ -237,7 +455,7 @@ for (const item of mediaList) {
 													) : (
 														<img class="admin-media-thumb" src={item.url} alt={item.caption || ev.title} loading="lazy" />
 													)}
-													<p class="admin-media-caption">{item.caption || 'Tanpa keterangan'}</p>
+													<p class="admin-media-caption js-media-caption">{item.caption || 'Tanpa keterangan'}</p>
 													<div class="admin-media-actions">
 														{item.media_type === 'image' && (
 															<button
@@ -246,9 +464,12 @@ for (const item of mediaList) {
 																data-id={item.id}
 																data-highlight={String(item.is_highlight)}
 															>
-																{item.is_highlight ? 'Sorotan Aktif' : 'Jadikan Sorotan'}
+																{item.is_highlight ? 'Sorotan Aktif' : 'Sorotan'}
 															</button>
 														)}
+														<button type="button" class="pill-btn js-edit-media" data-id={item.id}>
+															Edit
+														</button>
 														<button type="button" class="pill-btn admin-btn-danger js-delete-media" data-id={item.id}>
 															Hapus
 														</button>
@@ -257,13 +478,66 @@ for (const item of mediaList) {
 											))}
 										</div>
 									) : (
-										<p class="lead">Belum ada media untuk acara ini.</p>
+										<p class="lead js-media-empty">Belum ada media untuk acara ini.</p>
 									)}
 								</div>
 							);
 						})}
 					</div>
 				</section>
+
+				<dialog id="media-modal" class="admin-modal" aria-labelledby="media-modal-title">
+					<div class="admin-modal__head">
+						<h2 id="media-modal-title">Edit Media</h2>
+						<button type="button" class="admin-modal__close" id="media-modal-close" aria-label="Tutup modal">
+							×
+						</button>
+					</div>
+					<div class="admin-modal__body">
+						<form class="admin-form" id="media-edit-form">
+							<input type="hidden" id="media-edit-id" value="" />
+							<input type="hidden" id="media-edit-type" value="image" />
+							<div class="admin-modal-preview" id="media-edit-preview"></div>
+							<div class="admin-field">
+								<label for="media-edit-caption">Caption (alt text & lightbox)</label>
+								<input class="admin-input" id="media-edit-caption" placeholder="Keterangan foto atau video" />
+							</div>
+							<div class="admin-grid-2">
+								<div class="admin-field">
+									<label for="media-edit-event">Acara</label>
+									<select class="admin-select" id="media-edit-event" required>
+										{events.map((ev) => (
+											<option value={ev.id}>{ev.title}</option>
+										))}
+									</select>
+								</div>
+								<div class="admin-field">
+									<label for="media-edit-sort">Urutan</label>
+									<input class="admin-input" id="media-edit-sort" type="number" min="0" />
+								</div>
+							</div>
+							<label class="admin-checkbox" id="media-edit-highlight-wrap">
+								<input type="checkbox" id="media-edit-highlight" />
+								<span>Tampilkan di Sorotan Beranda</span>
+							</label>
+							<div class="admin-poster-box" id="media-edit-poster-wrap" hidden>
+								<div class="admin-field">
+									<label for="media-edit-poster-url">URL Thumbnail / Poster Video (opsional)</label>
+									<input class="admin-input" id="media-edit-poster-url" type="url" placeholder="https://..." />
+								</div>
+								<div class="admin-field">
+									<label for="media-edit-poster-file">Atau unggah gambar poster baru (otomatis WebP)</label>
+									<input class="admin-input" id="media-edit-poster-file" type="file" accept="image/*" />
+								</div>
+							</div>
+							<p class="admin-status" id="media-edit-status" role="status" aria-live="polite"></p>
+							<div class="admin-modal__actions">
+								<button type="button" class="btn btn--secondary" id="media-modal-cancel">Batal</button>
+								<button type="submit" class="btn btn--primary" id="media-edit-submit">Simpan Perubahan</button>
+							</div>
+						</form>
+					</div>
+				</dialog>
 			</div>
 		)}
 	</div>
@@ -431,22 +705,30 @@ for (const item of mediaList) {
 						};
 					});
 
-					if (uploadEventSelect) {
-						const currentVal = uploadEventSelect.value;
-						const existingOpts = new Map(
-							Array.from(uploadEventSelect.options).map((opt) => [opt.value, opt])
-						);
-						uploadEventSelect.innerHTML = '';
+					const syncSelect = (selectEl, includeAll) => {
+						if (!selectEl) return;
+						const currentVal = selectEl.value;
+						selectEl.innerHTML = '';
+						if (includeAll) {
+							const allOpt = document.createElement('option');
+							allOpt.value = 'all';
+							allOpt.textContent = 'Semua Acara';
+							selectEl.appendChild(allOpt);
+						}
 						ordered.forEach((ev) => {
-							const opt = existingOpts.get(ev.id) || document.createElement('option');
+							const opt = document.createElement('option');
 							opt.value = ev.id;
 							opt.textContent = ev.title;
-							uploadEventSelect.appendChild(opt);
+							selectEl.appendChild(opt);
 						});
-						if (ordered.some((ev) => ev.id === currentVal)) {
-							uploadEventSelect.value = currentVal;
+						if ((includeAll && currentVal === 'all') || ordered.some((ev) => ev.id === currentVal)) {
+							selectEl.value = currentVal;
 						}
-					}
+					};
+
+					syncSelect(uploadEventSelect, false);
+					syncSelect(document.getElementById('media-filter-event'), true);
+					syncSelect(document.getElementById('media-edit-event'), false);
 
 					if (mediaGroups) {
 						const groupMap = new Map(
@@ -459,17 +741,21 @@ for (const item of mediaList) {
 							let group = groupMap.get(ev.id);
 							if (!group) {
 								group = document.createElement('div');
+								group.className = 'admin-media-group';
 								group.dataset.mediaGroup = ev.id;
+								group.dataset.eventTitle = ev.title;
 								group.dataset.mediaCount = '0';
 								const heading = document.createElement('h3');
 								heading.className = 'js-media-group-title';
 								heading.textContent = `${ev.title} (0)`;
 								const emptyMsg = document.createElement('p');
-								emptyMsg.className = 'lead';
+								emptyMsg.className = 'lead js-media-empty';
 								emptyMsg.textContent = 'Belum ada media untuk acara ini.';
 								group.append(heading, emptyMsg);
 							} else {
-								const count = group.dataset.mediaCount || '0';
+								group.dataset.eventTitle = ev.title;
+								const count = group.querySelectorAll('.admin-media-item').length;
+								group.dataset.mediaCount = String(count);
 								const heading = group.querySelector('.js-media-group-title');
 								if (heading) heading.textContent = `${ev.title} (${count})`;
 							}
@@ -477,6 +763,7 @@ for (const item of mediaList) {
 							groupMap.delete(ev.id);
 						});
 						groupMap.forEach((staleGroup) => staleGroup.remove());
+						if (typeof applyMediaFilters === 'function') applyMediaFilters();
 					}
 				}
 
@@ -791,6 +1078,229 @@ for (const item of mediaList) {
 					window.addEventListener('pointercancel', onPointerCancel);
 				});
 
+				const mediaFilterEvent = document.getElementById('media-filter-event');
+				const mediaFilterHighlight = document.getElementById('media-filter-highlight');
+				const mediaFilterSummary = document.getElementById('media-filter-summary');
+				const mediaListStatus = document.getElementById('media-list-status');
+				let onlyHighlightFilter = false;
+				let mediaStatusTimer = null;
+
+				function setMediaStatus(message, isError = false, autoClearMs = 0) {
+					if (!mediaListStatus) return;
+					if (mediaStatusTimer) {
+						clearTimeout(mediaStatusTimer);
+						mediaStatusTimer = null;
+					}
+					mediaListStatus.dataset.error = isError ? 'true' : 'false';
+					mediaListStatus.textContent = message;
+					if (autoClearMs > 0) {
+						mediaStatusTimer = setTimeout(() => {
+							if (mediaListStatus.textContent === message) {
+								mediaListStatus.textContent = '';
+							}
+						}, autoClearMs);
+					}
+				}
+
+				function updateGroupHeading(group) {
+					if (!group) return;
+					const title = group.dataset.eventTitle || '';
+					const allCards = group.querySelectorAll('.admin-media-item');
+					const visibleCards = group.querySelectorAll('.admin-media-item:not(.is-hidden)');
+					group.dataset.mediaCount = String(allCards.length);
+					const heading = group.querySelector('.js-media-group-title');
+					if (heading) {
+						heading.textContent = onlyHighlightFilter
+							? `${title} (${visibleCards.length}/${allCards.length})`
+							: `${title} (${allCards.length})`;
+					}
+				}
+
+				function applyMediaFilters() {
+					if (!mediaGroups) return;
+					const selectedEvent = mediaFilterEvent?.value || 'all';
+					let totalMedia = 0;
+					let visibleMedia = 0;
+
+					mediaGroups.querySelectorAll('[data-media-group]').forEach((group) => {
+						const groupEventId = group.dataset.mediaGroup || '';
+						const matchesEvent = selectedEvent === 'all' || groupEventId === selectedEvent;
+						const cards = Array.from(group.querySelectorAll('.admin-media-item'));
+						totalMedia += cards.length;
+
+						let groupVisible = 0;
+						cards.forEach((card) => {
+							const isHl = card.dataset.highlight === 'true';
+							const showCard = matchesEvent && (!onlyHighlightFilter || isHl);
+							card.classList.toggle('is-hidden', !showCard);
+							if (showCard) {
+								groupVisible++;
+								visibleMedia++;
+							}
+						});
+
+						const hideGroup = !matchesEvent || (onlyHighlightFilter && groupVisible === 0);
+						group.classList.toggle('is-hidden', hideGroup);
+						updateGroupHeading(group);
+					});
+
+					if (mediaFilterSummary) {
+						mediaFilterSummary.textContent = `Menampilkan ${visibleMedia} dari ${totalMedia} media`;
+					}
+				}
+
+				mediaFilterEvent?.addEventListener('change', applyMediaFilters);
+				mediaFilterHighlight?.addEventListener('click', () => {
+					onlyHighlightFilter = !onlyHighlightFilter;
+					mediaFilterHighlight.classList.toggle('is-active', onlyHighlightFilter);
+					mediaFilterHighlight.setAttribute('aria-pressed', String(onlyHighlightFilter));
+					applyMediaFilters();
+				});
+				applyMediaFilters();
+
+				function getOrCreateGroupGrid(eventId) {
+					if (!mediaGroups) return null;
+					const group = mediaGroups.querySelector(`[data-media-group="${CSS.escape(eventId)}"]`);
+					if (!group) return null;
+					const emptyMsg = group.querySelector('.js-media-empty');
+					emptyMsg?.remove();
+					let grid = group.querySelector('.admin-media-grid');
+					if (!grid) {
+						grid = document.createElement('div');
+						grid.className = 'admin-media-grid';
+						grid.dataset.eventId = eventId;
+						group.appendChild(grid);
+					}
+					return grid;
+				}
+
+				function cleanupEmptyGroup(group) {
+					if (!group) return;
+					const grid = group.querySelector('.admin-media-grid');
+					if (grid && grid.querySelectorAll('.admin-media-item').length === 0) {
+						grid.remove();
+						if (!group.querySelector('.js-media-empty')) {
+							const emptyMsg = document.createElement('p');
+							emptyMsg.className = 'lead js-media-empty';
+							emptyMsg.textContent = 'Belum ada media untuk acara ini.';
+							group.appendChild(emptyMsg);
+						}
+					}
+					updateGroupHeading(group);
+				}
+
+				function updateMediaCardDOM(card, item) {
+					const isVideo = item.media_type === 'video';
+					const isHl = Boolean(item.is_highlight);
+					const caption = item.caption || '';
+					const posterUrl = item.poster_url || '';
+					const sortOrder = Number.isFinite(Number(item.sort_order)) ? Number(item.sort_order) : 0;
+
+					card.dataset.mediaId = item.id;
+					card.dataset.eventId = item.event_id;
+					card.dataset.mediaType = item.media_type;
+					card.dataset.url = item.url;
+					card.dataset.posterUrl = posterUrl;
+					card.dataset.caption = caption;
+					card.dataset.highlight = String(isHl);
+					card.dataset.sort = String(sortOrder);
+
+					const handle = card.querySelector('.js-media-drag-handle');
+					if (handle) handle.setAttribute('aria-label', `Geser urutan ${caption || 'media'}`);
+					const orderEl = card.querySelector('.js-media-order');
+					if (orderEl) orderEl.textContent = `#${sortOrder}`;
+					const captionEl = card.querySelector('.js-media-caption');
+					if (captionEl) captionEl.textContent = caption || 'Tanpa keterangan';
+
+					if (isVideo) {
+						const video = card.querySelector('video.admin-media-thumb');
+						if (video) {
+							if (posterUrl) video.setAttribute('poster', posterUrl);
+							else video.removeAttribute('poster');
+						}
+					} else {
+						const img = card.querySelector('img.admin-media-thumb');
+						if (img) img.alt = caption || 'Dokumentasi';
+					}
+
+					const hlBtn = card.querySelector('.js-toggle-highlight');
+					if (hlBtn) {
+						hlBtn.dataset.highlight = String(isHl);
+						hlBtn.classList.toggle('is-active', isHl);
+						hlBtn.textContent = isHl ? 'Sorotan Aktif' : 'Sorotan';
+					}
+				}
+
+				function createMediaCardDOM(item) {
+					const isVideo = item.media_type === 'video';
+					const isHl = Boolean(item.is_highlight);
+					const card = document.createElement('div');
+					card.className = 'admin-media-item';
+					card.innerHTML = `
+						<div class="admin-media-item__head">
+							<button type="button" class="admin-drag-handle js-media-drag-handle" title="Tarik untuk mengubah urutan">
+								<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+									<circle cx="5.5" cy="3.5" r="1.35" />
+									<circle cx="10.5" cy="3.5" r="1.35" />
+									<circle cx="5.5" cy="8" r="1.35" />
+									<circle cx="10.5" cy="8" r="1.35" />
+									<circle cx="5.5" cy="12.5" r="1.35" />
+									<circle cx="10.5" cy="12.5" r="1.35" />
+								</svg>
+							</button>
+							<span class="admin-media-order js-media-order"></span>
+						</div>
+						${
+							isVideo
+								? `<video class="admin-media-thumb" controls preload="metadata"></video>`
+								: `<img class="admin-media-thumb" loading="lazy" />`
+						}
+						<p class="admin-media-caption js-media-caption"></p>
+						<div class="admin-media-actions">
+							${
+								!isVideo
+									? `<button type="button" class="pill-btn js-toggle-highlight" data-id="${item.id}"></button>`
+									: ''
+							}
+							<button type="button" class="pill-btn js-edit-media" data-id="${item.id}">Edit</button>
+							<button type="button" class="pill-btn admin-btn-danger js-delete-media" data-id="${item.id}">Hapus</button>
+						</div>
+					`;
+
+					if (isVideo) {
+						const video = card.querySelector('video');
+						const source = document.createElement('source');
+						source.src = item.url;
+						source.type = 'video/mp4';
+						video?.appendChild(source);
+					} else {
+						const img = card.querySelector('img');
+						if (img) img.src = item.url;
+					}
+
+					updateMediaCardDOM(card, { ...item, is_highlight: isHl });
+					return card;
+				}
+
+				function sortMediaGrid(grid) {
+					if (!grid) return;
+					const cards = Array.from(grid.querySelectorAll('.admin-media-item'));
+					cards.sort((a, b) => Number(a.dataset.sort || 0) - Number(b.dataset.sort || 0));
+					cards.forEach((c) => grid.appendChild(c));
+				}
+
+				function getMaxSortOrderForEvent(eventId) {
+					if (!mediaGroups) return 0;
+					const group = mediaGroups.querySelector(`[data-media-group="${CSS.escape(eventId)}"]`);
+					if (!group) return 0;
+					let max = 0;
+					group.querySelectorAll('.admin-media-item').forEach((card) => {
+						const val = Number(card.dataset.sort || 0);
+						if (val > max) max = val;
+					});
+					return max;
+				}
+
 				async function compressToWebP(file) {
 					const bitmap = await createImageBitmap(file);
 					const maxWidth = 1600;
@@ -812,74 +1322,877 @@ for (const item of mediaList) {
 					};
 				}
 
+				// Multi-upload queue with preview, per-item caption & highlight, and progress bar
 				const uploadForm = document.getElementById('upload-form');
+				const uploadFilesInput = document.getElementById('upload-files');
+				const uploadQueueEl = document.getElementById('upload-queue');
+				const uploadProgress = document.getElementById('upload-progress');
+				const uploadProgressBar = document.getElementById('upload-progress-bar');
 				const uploadStatus = document.getElementById('upload-status');
 				const uploadSubmit = document.getElementById('upload-submit');
+				const uploadClear = document.getElementById('upload-clear');
+
+				let uploadQueue = [];
+				let queueSeq = 0;
+
+				function formatBytes(bytes) {
+					if (bytes < 1024) return `${bytes} B`;
+					if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+					return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+				}
+
+				function revokeQueueItem(item) {
+					if (item?.previewUrl) {
+						try {
+							URL.revokeObjectURL(item.previewUrl);
+						} catch {}
+						item.previewUrl = '';
+					}
+				}
+
+				function clearUploadQueue() {
+					uploadQueue.forEach(revokeQueueItem);
+					uploadQueue = [];
+					renderUploadQueue();
+					if (uploadFilesInput) uploadFilesInput.value = '';
+				}
+
+				function renderUploadQueue() {
+					if (!uploadQueueEl) return;
+					uploadQueueEl.innerHTML = '';
+					const hasItems = uploadQueue.length > 0;
+					uploadQueueEl.hidden = !hasItems;
+					if (uploadClear) uploadClear.hidden = !hasItems;
+
+					uploadQueue.forEach((item) => {
+						const row = document.createElement('div');
+						row.className = 'admin-queue-item';
+						row.dataset.qid = String(item.qid);
+
+						const thumb = item.isVideo ? document.createElement('video') : document.createElement('img');
+						thumb.className = 'admin-queue-thumb';
+						thumb.src = item.previewUrl;
+						if (item.isVideo) {
+							thumb.muted = true;
+							thumb.preload = 'metadata';
+						} else {
+							thumb.alt = item.file.name;
+						}
+
+						const body = document.createElement('div');
+						body.className = 'admin-queue-body';
+
+						const meta = document.createElement('div');
+						meta.className = 'admin-queue-meta';
+						const nameEl = document.createElement('strong');
+						nameEl.className = 'admin-queue-name';
+						nameEl.textContent = item.file.name;
+						const sizeEl = document.createElement('span');
+						sizeEl.textContent = `${formatBytes(item.file.size)}${item.isVideo ? ' · Video' : ''}`;
+						meta.append(nameEl, sizeEl);
+
+						const capInput = document.createElement('input');
+						capInput.type = 'text';
+						capInput.className = 'admin-input';
+						capInput.placeholder = 'Caption untuk file ini (opsional)';
+						capInput.value = item.caption;
+						capInput.addEventListener('input', () => {
+							item.caption = capInput.value;
+						});
+
+						body.append(meta, capInput);
+
+						if (!item.isVideo) {
+							const hlLabel = document.createElement('label');
+							hlLabel.className = 'admin-checkbox';
+							const hlCheck = document.createElement('input');
+							hlCheck.type = 'checkbox';
+							hlCheck.checked = item.isHighlight;
+							hlCheck.addEventListener('change', () => {
+								item.isHighlight = hlCheck.checked;
+							});
+							const hlText = document.createElement('span');
+							hlText.textContent = 'Sorotan Beranda';
+							hlLabel.append(hlCheck, hlText);
+							body.appendChild(hlLabel);
+						}
+
+						const removeBtn = document.createElement('button');
+						removeBtn.type = 'button';
+						removeBtn.className = 'admin-queue-remove';
+						removeBtn.setAttribute('aria-label', `Hapus ${item.file.name} dari antrean`);
+						removeBtn.textContent = '×';
+						removeBtn.addEventListener('click', () => {
+							revokeQueueItem(item);
+							uploadQueue = uploadQueue.filter((q) => q.qid !== item.qid);
+							renderUploadQueue();
+						});
+
+						row.append(thumb, body, removeBtn);
+						uploadQueueEl.appendChild(row);
+					});
+				}
+
+				uploadFilesInput?.addEventListener('change', () => {
+					const files = Array.from(uploadFilesInput.files || []);
+					if (!files.length) return;
+					files.forEach((file) => {
+						const isVideo = file.type.startsWith('video/') || file.name.toLowerCase().endsWith('.mp4');
+						uploadQueue.push({
+							qid: ++queueSeq,
+							file,
+							isVideo,
+							previewUrl: URL.createObjectURL(file),
+							caption: '',
+							isHighlight: false,
+						});
+					});
+					uploadFilesInput.value = '';
+					renderUploadQueue();
+				});
+
+				uploadClear?.addEventListener('click', () => {
+					clearUploadQueue();
+					if (uploadStatus) uploadStatus.textContent = '';
+				});
+
+				window.addEventListener('beforeunload', () => {
+					uploadQueue.forEach(revokeQueueItem);
+				});
 
 				uploadForm?.addEventListener('submit', async (e) => {
 					e.preventDefault();
-					const files = Array.from(document.getElementById('upload-files')?.files || []);
-					const eventId = document.getElementById('upload-event')?.value || '';
-					const caption = document.getElementById('upload-caption')?.value || '';
-					const isHighlight = Boolean(document.getElementById('upload-highlight')?.checked);
-					if (!files.length || !eventId) return;
+					const eventId = uploadEventSelect?.value || '';
+					if (!eventId) return;
+					if (uploadQueue.length === 0) {
+						if (uploadStatus) {
+							uploadStatus.dataset.error = 'true';
+							uploadStatus.textContent = 'Pilih minimal satu foto atau video terlebih dahulu.';
+						}
+						return;
+					}
+
+					const batch = [...uploadQueue];
+					const total = batch.length;
+					let nextSortOrder = getMaxSortOrderForEvent(eventId);
+					let successCount = 0;
+					const failedNames = [];
+					const remainingFailed = [];
 
 					if (uploadSubmit) uploadSubmit.disabled = true;
-					for (let i = 0; i < files.length; i++) {
-						const raw = files[i];
+					if (uploadClear) uploadClear.disabled = true;
+					if (uploadProgress) uploadProgress.hidden = false;
+					if (uploadProgressBar) uploadProgressBar.style.width = '0%';
+
+					for (let i = 0; i < total; i++) {
+						const entry = batch[i];
 						if (uploadStatus) {
 							uploadStatus.dataset.error = 'false';
-							uploadStatus.textContent = `Mengunggah ${i + 1} dari ${files.length}...`;
+							uploadStatus.textContent = `Mengunggah ${i + 1} dari ${total}: ${entry.file.name}...`;
 						}
-						const fd = new FormData();
-						fd.append('event_id', eventId);
-						fd.append('caption', caption);
-						fd.append('is_highlight', String(isHighlight));
-						if (raw.type.startsWith('image/')) {
-							const compressed = await compressToWebP(raw);
-							fd.append('file', compressed.file);
-							fd.append('width', String(compressed.width));
-							fd.append('height', String(compressed.height));
-						} else {
-							fd.append('file', raw);
+						if (uploadProgressBar) {
+							uploadProgressBar.style.width = `${Math.round((i / total) * 100)}%`;
 						}
 
-						const res = await fetch('/api/admin/media', { method: 'POST', body: fd });
-						if (!res.ok) {
-							const err = await res.json().catch(() => ({}));
-							if (uploadStatus) {
-								uploadStatus.dataset.error = 'true';
-								uploadStatus.textContent = err.error || 'Gagal mengunggah media.';
+						try {
+							const fd = new FormData();
+							fd.append('event_id', eventId);
+							fd.append('caption', entry.caption.trim());
+							fd.append('is_highlight', String(!entry.isVideo && entry.isHighlight));
+							fd.append('sort_order', String(nextSortOrder + 1));
+
+							if (!entry.isVideo && entry.file.type.startsWith('image/')) {
+								const compressed = await compressToWebP(entry.file);
+								fd.append('file', compressed.file);
+								fd.append('width', String(compressed.width));
+								fd.append('height', String(compressed.height));
+							} else {
+								fd.append('file', entry.file);
 							}
-							if (uploadSubmit) uploadSubmit.disabled = false;
-							return;
+
+							const res = await fetch('/api/admin/media', { method: 'POST', body: fd });
+							const data = await res.json().catch(() => ({}));
+							if (!res.ok || !data.media) {
+								throw new Error(data.error || 'Gagal mengunggah');
+							}
+
+							nextSortOrder++;
+							successCount++;
+							const grid = getOrCreateGroupGrid(data.media.event_id);
+							if (grid) {
+								grid.appendChild(createMediaCardDOM(data.media));
+								sortMediaGrid(grid);
+							}
+							revokeQueueItem(entry);
+						} catch {
+							failedNames.push(entry.file.name);
+							remainingFailed.push(entry);
+						}
+
+						if (uploadProgressBar) {
+							uploadProgressBar.style.width = `${Math.round(((i + 1) / total) * 100)}%`;
 						}
 					}
-					window.location.reload();
+
+					uploadQueue = remainingFailed;
+					renderUploadQueue();
+					applyMediaFilters();
+
+					if (uploadSubmit) uploadSubmit.disabled = false;
+					if (uploadClear) uploadClear.disabled = false;
+
+					if (uploadStatus) {
+						if (failedNames.length === 0) {
+							uploadStatus.dataset.error = 'false';
+							uploadStatus.textContent = `${successCount} media berhasil diunggah.`;
+						} else {
+							uploadStatus.dataset.error = 'true';
+							uploadStatus.textContent = `${successCount} berhasil, ${failedNames.length} gagal (${failedNames.join(', ')}).`;
+						}
+					}
+					setTimeout(() => {
+						if (uploadProgress) uploadProgress.hidden = true;
+						if (uploadProgressBar) uploadProgressBar.style.width = '0%';
+					}, 800);
 				});
 
-				document.querySelectorAll('.js-toggle-highlight').forEach((btn) => {
-					btn.addEventListener('click', async () => {
-						const next = btn.dataset.highlight !== 'true';
-						const res = await fetch('/api/admin/media', {
-							method: 'PATCH',
-							headers: { 'Content-Type': 'application/json' },
-							body: JSON.stringify({ id: btn.dataset.id, is_highlight: next }),
-						});
-						if (res.ok) window.location.reload();
+				// Modal Edit Media
+				const mediaModal = document.getElementById('media-modal');
+				const mediaModalClose = document.getElementById('media-modal-close');
+				const mediaModalCancel = document.getElementById('media-modal-cancel');
+				const mediaEditForm = document.getElementById('media-edit-form');
+				const mediaEditId = document.getElementById('media-edit-id');
+				const mediaEditType = document.getElementById('media-edit-type');
+				const mediaEditPreview = document.getElementById('media-edit-preview');
+				const mediaEditCaption = document.getElementById('media-edit-caption');
+				const mediaEditEvent = document.getElementById('media-edit-event');
+				const mediaEditSort = document.getElementById('media-edit-sort');
+				const mediaEditHighlightWrap = document.getElementById('media-edit-highlight-wrap');
+				const mediaEditHighlight = document.getElementById('media-edit-highlight');
+				const mediaEditPosterWrap = document.getElementById('media-edit-poster-wrap');
+				const mediaEditPosterUrl = document.getElementById('media-edit-poster-url');
+				const mediaEditPosterFile = document.getElementById('media-edit-poster-file');
+				const mediaEditStatus = document.getElementById('media-edit-status');
+				const mediaEditSubmit = document.getElementById('media-edit-submit');
+
+				function openMediaEditModal(card) {
+					if (!mediaModal || !card) return;
+					const id = card.dataset.mediaId || '';
+					const type = card.dataset.mediaType || 'image';
+					const url = card.dataset.url || '';
+					const posterUrl = card.dataset.posterUrl || '';
+					const isVideo = type === 'video';
+
+					if (mediaEditId) mediaEditId.value = id;
+					if (mediaEditType) mediaEditType.value = type;
+					if (mediaEditCaption) mediaEditCaption.value = card.dataset.caption || '';
+					if (mediaEditEvent) mediaEditEvent.value = card.dataset.eventId || '';
+					if (mediaEditSort) mediaEditSort.value = card.dataset.sort || '0';
+					if (mediaEditHighlight) mediaEditHighlight.checked = card.dataset.highlight === 'true';
+					if (mediaEditHighlightWrap) mediaEditHighlightWrap.hidden = isVideo;
+					if (mediaEditPosterWrap) mediaEditPosterWrap.hidden = !isVideo;
+					if (mediaEditPosterUrl) mediaEditPosterUrl.value = posterUrl;
+					if (mediaEditPosterFile) mediaEditPosterFile.value = '';
+					if (mediaEditStatus) {
+						mediaEditStatus.dataset.error = 'false';
+						mediaEditStatus.textContent = '';
+					}
+					if (mediaEditSubmit) mediaEditSubmit.disabled = false;
+
+					if (mediaEditPreview) {
+						mediaEditPreview.innerHTML = '';
+						if (isVideo) {
+							const v = document.createElement('video');
+							v.controls = true;
+							v.preload = 'metadata';
+							if (posterUrl) v.poster = posterUrl;
+							const s = document.createElement('source');
+							s.src = url;
+							s.type = 'video/mp4';
+							v.appendChild(s);
+							mediaEditPreview.appendChild(v);
+						} else {
+							const img = document.createElement('img');
+							img.src = url;
+							img.alt = card.dataset.caption || 'Pratinjau media';
+							mediaEditPreview.appendChild(img);
+						}
+					}
+
+					mediaModal.showModal();
+					mediaEditCaption?.focus();
+				}
+
+				mediaModalClose?.addEventListener('click', () => mediaModal?.close());
+				mediaModalCancel?.addEventListener('click', () => mediaModal?.close());
+				mediaModal?.addEventListener('click', (e) => {
+					if (e.target === mediaModal) mediaModal.close();
+				});
+
+				mediaEditForm?.addEventListener('submit', async (e) => {
+					e.preventDefault();
+					const id = mediaEditId?.value || '';
+					if (!id) return;
+					const isVideo = mediaEditType?.value === 'video';
+					const posterFile = isVideo ? mediaEditPosterFile?.files?.[0] || null : null;
+
+					if (mediaEditSubmit) mediaEditSubmit.disabled = true;
+					if (mediaEditStatus) {
+						mediaEditStatus.dataset.error = 'false';
+						mediaEditStatus.textContent = 'Menyimpan perubahan...';
+					}
+
+					try {
+						let res;
+						if (posterFile) {
+							const fd = new FormData();
+							fd.append('id', id);
+							fd.append('caption', mediaEditCaption?.value || '');
+							fd.append('event_id', mediaEditEvent?.value || '');
+							fd.append('sort_order', String(Number(mediaEditSort?.value || 0)));
+							fd.append('is_highlight', String(!isVideo && Boolean(mediaEditHighlight?.checked)));
+							fd.append('poster_url', mediaEditPosterUrl?.value || '');
+							const compressedPoster = await compressToWebP(posterFile);
+							fd.append('poster', compressedPoster.file);
+							res = await fetch('/api/admin/media', { method: 'PATCH', body: fd });
+						} else {
+							const payload = {
+								id,
+								caption: mediaEditCaption?.value || '',
+								event_id: mediaEditEvent?.value || '',
+								sort_order: Number(mediaEditSort?.value || 0),
+								is_highlight: !isVideo && Boolean(mediaEditHighlight?.checked),
+							};
+							if (isVideo) {
+								payload.poster_url = mediaEditPosterUrl?.value || '';
+							}
+							res = await fetch('/api/admin/media', {
+								method: 'PATCH',
+								headers: { 'Content-Type': 'application/json' },
+								body: JSON.stringify(payload),
+							});
+						}
+
+						const data = await res.json().catch(() => ({}));
+						if (!res.ok || !data.media) {
+							throw new Error(data.error || 'Gagal menyimpan perubahan media.');
+						}
+
+						const updated = data.media;
+						const card = mediaGroups?.querySelector(`.admin-media-item[data-media-id="${CSS.escape(id)}"]`);
+						if (card) {
+							const prevGroup = card.closest('[data-media-group]');
+							const prevEventId = card.dataset.eventId || '';
+							updateMediaCardDOM(card, updated);
+
+							if (prevEventId !== updated.event_id) {
+								const nextGrid = getOrCreateGroupGrid(updated.event_id);
+								if (nextGrid) {
+									nextGrid.appendChild(card);
+									sortMediaGrid(nextGrid);
+								}
+								cleanupEmptyGroup(prevGroup);
+							} else {
+								sortMediaGrid(card.closest('.admin-media-grid'));
+							}
+						}
+
+						applyMediaFilters();
+						mediaModal?.close();
+						setMediaStatus('Perubahan media tersimpan.', false, 2500);
+					} catch (err) {
+						if (mediaEditStatus) {
+							mediaEditStatus.dataset.error = 'true';
+							mediaEditStatus.textContent = err?.message || 'Gagal menyimpan perubahan media.';
+						}
+					} finally {
+						if (mediaEditSubmit) mediaEditSubmit.disabled = false;
+					}
+				});
+
+				// Delegated click handlers on mediaGroups (Toggle Highlight, Edit, Delete)
+				mediaGroups?.addEventListener('click', async (e) => {
+					const editBtn = e.target.closest('.js-edit-media');
+					if (editBtn) {
+						const card = editBtn.closest('.admin-media-item');
+						if (card) openMediaEditModal(card);
+						return;
+					}
+
+					const hlBtn = e.target.closest('.js-toggle-highlight');
+					if (hlBtn) {
+						const card = hlBtn.closest('.admin-media-item');
+						const id = hlBtn.dataset.id || card?.dataset.mediaId || '';
+						if (!id || !card) return;
+						const next = hlBtn.dataset.highlight !== 'true';
+						hlBtn.disabled = true;
+						try {
+							const res = await fetch('/api/admin/media', {
+								method: 'PATCH',
+								headers: { 'Content-Type': 'application/json' },
+								body: JSON.stringify({ id, is_highlight: next }),
+							});
+							const data = await res.json().catch(() => ({}));
+							if (!res.ok || !data.media) {
+								throw new Error(data.error || 'Gagal memperbarui sorotan.');
+							}
+							updateMediaCardDOM(card, data.media);
+							applyMediaFilters();
+							setMediaStatus(next ? 'Ditambahkan ke Sorotan Beranda.' : 'Dihapus dari Sorotan Beranda.', false, 2000);
+						} catch (err) {
+							setMediaStatus(err?.message || 'Gagal memperbarui sorotan.', true);
+						} finally {
+							hlBtn.disabled = false;
+						}
+						return;
+					}
+
+					const delBtn = e.target.closest('.js-delete-media');
+					if (delBtn) {
+						const card = delBtn.closest('.admin-media-item');
+						const id = delBtn.dataset.id || card?.dataset.mediaId || '';
+						if (!id || !card || !window.confirm('Hapus media ini dari penyimpanan?')) return;
+						delBtn.disabled = true;
+						setMediaStatus('Menghapus media...');
+						try {
+							const res = await fetch('/api/admin/media', {
+								method: 'DELETE',
+								headers: { 'Content-Type': 'application/json' },
+								body: JSON.stringify({ id }),
+							});
+							const data = await res.json().catch(() => ({}));
+							if (!res.ok) {
+								throw new Error(data.error || 'Gagal menghapus media.');
+							}
+							const group = card.closest('[data-media-group]');
+							card.remove();
+							cleanupEmptyGroup(group);
+							applyMediaFilters();
+							setMediaStatus('Media dihapus.', false, 2500);
+						} catch (err) {
+							delBtn.disabled = false;
+							setMediaStatus(err?.message || 'Gagal menghapus media.', true);
+						}
+					}
+				});
+
+				// Drag-and-drop reorder per event grid using Vanilla Pointer Events
+				let isSavingMediaOrder = false;
+
+				function applyMediaOrderBadges(cards, orders) {
+					cards.forEach((card, idx) => {
+						const nextOrder = orders ? orders[idx] : idx + 1;
+						card.dataset.sort = String(nextOrder);
+						const badge = card.querySelector('.js-media-order');
+						if (badge) badge.textContent = `#${nextOrder}`;
 					});
+				}
+
+				mediaGroups?.addEventListener('pointerdown', (e) => {
+					const handle = e.target.closest('.js-media-drag-handle');
+					if (!handle || isSavingMediaOrder) return;
+					if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+					const card = handle.closest('.admin-media-item');
+					const grid = card?.closest('.admin-media-grid');
+					if (!card || !grid) return;
+
+					const initialCards = Array.from(grid.querySelectorAll('.admin-media-item'));
+					const visibleCards = initialCards.filter((c) => !c.classList.contains('is-hidden'));
+					if (visibleCards.length < 2) return;
+
+					e.preventDefault();
+					const pointerId = e.pointerId;
+					try {
+						handle.setPointerCapture(pointerId);
+					} catch {}
+
+					const initialIds = initialCards.map((c) => c.dataset.mediaId || '');
+					const initialSorts = initialCards.map((c) => Number(c.dataset.sort || 0));
+
+					const rect = card.getBoundingClientRect();
+					const startX = e.clientX;
+					const startY = e.clientY;
+
+					const placeholder = document.createElement('div');
+					placeholder.className = 'admin-media-placeholder';
+					placeholder.style.height = `${rect.height}px`;
+
+					grid.classList.add('is-reordering');
+					grid.insertBefore(placeholder, card);
+
+					card.classList.add('is-dragging');
+					card.style.left = `${rect.left}px`;
+					card.style.top = `${rect.top}px`;
+					card.style.width = `${rect.width}px`;
+					card.style.height = `${rect.height}px`;
+					card.style.transform = 'translate3d(0, 0, 0)';
+
+					const onPointerMove = (moveEvent) => {
+						if (moveEvent.pointerId !== pointerId) return;
+						const dx = moveEvent.clientX - startX;
+						const dy = moveEvent.clientY - startY;
+						card.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+
+						const siblings = Array.from(grid.querySelectorAll('.admin-media-item:not(.is-dragging):not(.is-hidden)'));
+						const isSingleCol = window.matchMedia('(max-width: 40rem)').matches;
+
+						if (isSingleCol) {
+							let inserted = false;
+							for (const sib of siblings) {
+								const sRect = sib.getBoundingClientRect();
+								if (moveEvent.clientY < sRect.top + sRect.height / 2) {
+									grid.insertBefore(placeholder, sib);
+									inserted = true;
+									break;
+								}
+							}
+							if (!inserted) grid.appendChild(placeholder);
+						} else {
+							for (const sib of siblings) {
+								const sRect = sib.getBoundingClientRect();
+								const insideX = moveEvent.clientX >= sRect.left && moveEvent.clientX <= sRect.right;
+								const insideY = moveEvent.clientY >= sRect.top && moveEvent.clientY <= sRect.bottom;
+								if (insideX && insideY) {
+									if (moveEvent.clientX < sRect.left + sRect.width / 2) {
+										grid.insertBefore(placeholder, sib);
+									} else {
+										grid.insertBefore(placeholder, sib.nextSibling);
+									}
+									break;
+								}
+							}
+						}
+					};
+
+					const finishMediaDrag = async (endEvent, cancelled) => {
+						if (endEvent.pointerId !== pointerId) return;
+						window.removeEventListener('pointermove', onPointerMove);
+						window.removeEventListener('pointerup', onPointerUp);
+						window.removeEventListener('pointercancel', onPointerCancel);
+						try {
+							if (handle.hasPointerCapture(pointerId)) {
+								handle.releasePointerCapture(pointerId);
+							}
+						} catch {}
+
+						card.classList.remove('is-dragging');
+						card.style.left = '';
+						card.style.top = '';
+						card.style.width = '';
+						card.style.height = '';
+						card.style.transform = '';
+						grid.classList.remove('is-reordering');
+
+						if (cancelled) {
+							placeholder.remove();
+							initialCards.forEach((c) => grid.appendChild(c));
+							return;
+						}
+
+						if (placeholder.parentNode === grid) {
+							grid.replaceChild(card, placeholder);
+						} else {
+							placeholder.remove();
+						}
+
+						const newCards = Array.from(grid.querySelectorAll('.admin-media-item'));
+						const newIds = newCards.map((c) => c.dataset.mediaId || '');
+						if (newIds.join(',') === initialIds.join(',')) return;
+
+						applyMediaOrderBadges(newCards);
+						isSavingMediaOrder = true;
+						setMediaStatus('Menyimpan urutan...');
+
+						const orders = newIds.map((id, idx) => ({ id, sort_order: idx + 1 }));
+						try {
+							const res = await fetch('/api/admin/media', {
+								method: 'PATCH',
+								headers: { 'Content-Type': 'application/json' },
+								body: JSON.stringify({ action: 'reorder', orders }),
+							});
+							const data = await res.json().catch(() => ({}));
+							if (!res.ok) {
+								throw new Error(data.error || 'Gagal menyimpan urutan media.');
+							}
+							setMediaStatus('Urutan tersimpan', false, 2500);
+						} catch (err) {
+							initialCards.forEach((c) => grid.appendChild(c));
+							applyMediaOrderBadges(initialCards, initialSorts);
+							setMediaStatus(err?.message || 'Gagal menyimpan urutan. Posisi dikembalikan.', true);
+						} finally {
+							isSavingMediaOrder = false;
+						}
+					};
+
+					const onPointerUp = (ev) => finishMediaDrag(ev, false);
+					const onPointerCancel = (ev) => finishMediaDrag(ev, true);
+
+					window.addEventListener('pointermove', onPointerMove);
+					window.addEventListener('pointerup', onPointerUp);
+					window.addEventListener('pointercancel', onPointerCancel);
 				});
 
-				document.querySelectorAll('.js-delete-media').forEach((btn) => {
-					btn.addEventListener('click', async () => {
-						if (!window.confirm('Hapus media ini dari penyimpanan?')) return;
-						const res = await fetch('/api/admin/media', {
+				// Reset Statistik Kunjungan
+				const resetViewsBtn = document.getElementById('reset-views-btn');
+				const statsStatus = document.getElementById('stats-status');
+				const statHomeViews = document.getElementById('stat-home-views');
+				const statGaleriViews = document.getElementById('stat-galeri-views');
+				const statEventViews = document.getElementById('stat-event-views');
+
+				resetViewsBtn?.addEventListener('click', async () => {
+					if (!window.confirm('Reset seluruh data statistik kunjungan menjadi 0?')) return;
+					resetViewsBtn.disabled = true;
+					if (statsStatus) {
+						statsStatus.dataset.error = 'false';
+						statsStatus.textContent = 'Mereset statistik...';
+					}
+					try {
+						const res = await fetch('/api/admin/settings', {
 							method: 'DELETE',
 							headers: { 'Content-Type': 'application/json' },
-							body: JSON.stringify({ id: btn.dataset.id }),
+							body: JSON.stringify({ action: 'reset_views' }),
 						});
-						if (res.ok) window.location.reload();
-					});
+						const data = await res.json().catch(() => ({}));
+						if (!res.ok) throw new Error(data.error || 'Gagal mereset statistik.');
+						if (statHomeViews) statHomeViews.textContent = '0';
+						if (statGaleriViews) statGaleriViews.textContent = '0';
+						if (statEventViews) {
+							statEventViews.innerHTML = '<li class="lead">Belum ada kunjungan acara tercatat.</li>';
+						}
+						if (statsStatus) {
+							statsStatus.dataset.error = 'false';
+							statsStatus.textContent = 'Statistik kunjungan berhasil direset.';
+						}
+					} catch (err) {
+						if (statsStatus) {
+							statsStatus.dataset.error = 'true';
+							statsStatus.textContent = err?.message || 'Gagal mereset statistik.';
+						}
+					} finally {
+						resetViewsBtn.disabled = false;
+					}
+				});
+
+				// Pengaturan Beranda (Hero & Tentang)
+				const settingsForm = document.getElementById('settings-form');
+				const settingsHeroPreview = document.getElementById('settings-hero-preview');
+				const settingsHeroUrl = document.getElementById('settings-hero-url');
+				const settingsHeroSelect = document.getElementById('settings-hero-select');
+				const settingsHeroFile = document.getElementById('settings-hero-file');
+				const settingsHeroTitle = document.getElementById('settings-hero-title');
+				const settingsHeroSubtitle = document.getElementById('settings-hero-subtitle');
+				const settingsHeroAlt = document.getElementById('settings-hero-alt');
+				const aboutItemsList = document.getElementById('about-items-list');
+				const addAboutRowBtn = document.getElementById('add-about-row');
+				const settingsStatus = document.getElementById('settings-status');
+				const settingsSubmit = document.getElementById('settings-submit');
+
+				let heroPreviewBlobUrl = '';
+
+				async function compressHeroToWebP(file) {
+					const bitmap = await createImageBitmap(file);
+					const maxWidth = 1920;
+					const scale = bitmap.width > maxWidth ? maxWidth / bitmap.width : 1;
+					const width = Math.round(bitmap.width * scale);
+					const height = Math.round(bitmap.height * scale);
+					const canvas = document.createElement('canvas');
+					canvas.width = width;
+					canvas.height = height;
+					const ctx = canvas.getContext('2d');
+					ctx.drawImage(bitmap, 0, 0, width, height);
+					bitmap.close();
+					const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.85));
+					const baseName = file.name.replace(/\.[^.]+$/, '');
+					return new File([blob], `${baseName}.webp`, { type: 'image/webp' });
+				}
+
+				settingsHeroSelect?.addEventListener('change', () => {
+					const val = settingsHeroSelect.value;
+					if (!val) return;
+					if (heroPreviewBlobUrl) {
+						URL.revokeObjectURL(heroPreviewBlobUrl);
+						heroPreviewBlobUrl = '';
+					}
+					if (settingsHeroFile) settingsHeroFile.value = '';
+					if (settingsHeroUrl) settingsHeroUrl.value = val;
+					if (settingsHeroPreview) settingsHeroPreview.src = val;
+				});
+
+				settingsHeroFile?.addEventListener('change', () => {
+					const file = settingsHeroFile.files?.[0];
+					if (!file) return;
+					if (heroPreviewBlobUrl) URL.revokeObjectURL(heroPreviewBlobUrl);
+					heroPreviewBlobUrl = URL.createObjectURL(file);
+					if (settingsHeroPreview) settingsHeroPreview.src = heroPreviewBlobUrl;
+					if (settingsHeroSelect) settingsHeroSelect.value = '';
+				});
+
+				window.addEventListener('beforeunload', () => {
+					if (heroPreviewBlobUrl) URL.revokeObjectURL(heroPreviewBlobUrl);
+				});
+
+				function createAboutRow(label = '', value = '') {
+					const row = document.createElement('div');
+					row.className = 'admin-about-row';
+
+					const labelInput = document.createElement('input');
+					labelInput.type = 'text';
+					labelInput.className = 'admin-input js-about-label';
+					labelInput.placeholder = 'Tahun / Label';
+					labelInput.value = label;
+
+					const valueInput = document.createElement('input');
+					valueInput.type = 'text';
+					valueInput.className = 'admin-input js-about-value';
+					valueInput.placeholder = 'Keterangan';
+					valueInput.value = value;
+
+					const removeBtn = document.createElement('button');
+					removeBtn.type = 'button';
+					removeBtn.className = 'admin-queue-remove js-remove-about';
+					removeBtn.setAttribute('aria-label', 'Hapus baris');
+					removeBtn.textContent = '×';
+
+					row.append(labelInput, valueInput, removeBtn);
+					return row;
+				}
+
+				addAboutRowBtn?.addEventListener('click', () => {
+					if (!aboutItemsList) return;
+					const row = createAboutRow();
+					aboutItemsList.appendChild(row);
+					row.querySelector('.js-about-label')?.focus();
+				});
+
+				aboutItemsList?.addEventListener('click', (e) => {
+					const btn = e.target.closest('.js-remove-about');
+					if (!btn) return;
+					btn.closest('.admin-about-row')?.remove();
+				});
+
+				settingsForm?.addEventListener('submit', async (e) => {
+					e.preventDefault();
+					const aboutItems = Array.from(aboutItemsList?.querySelectorAll('.admin-about-row') || [])
+						.map((row) => ({
+							label: row.querySelector('.js-about-label')?.value.trim() || '',
+							value: row.querySelector('.js-about-value')?.value.trim() || '',
+						}))
+						.filter((item) => item.label || item.value);
+
+					const heroFile = settingsHeroFile?.files?.[0] || null;
+					const heroUrlVal = settingsHeroSelect?.value || settingsHeroUrl?.value || '';
+
+					if (settingsSubmit) settingsSubmit.disabled = true;
+					if (settingsStatus) {
+						settingsStatus.dataset.error = 'false';
+						settingsStatus.textContent = 'Menyimpan pengaturan beranda...';
+					}
+
+					try {
+						let res;
+						if (heroFile) {
+							const compressedHero = await compressHeroToWebP(heroFile);
+							const fd = new FormData();
+							fd.append('hero_title', settingsHeroTitle?.value || '');
+							fd.append('hero_subtitle', settingsHeroSubtitle?.value || '');
+							fd.append('hero_image_url', heroUrlVal);
+							fd.append('hero_image_alt', settingsHeroAlt?.value || '');
+							fd.append('about_items', JSON.stringify(aboutItems));
+							fd.append('hero_file', compressedHero);
+							res = await fetch('/api/admin/settings', { method: 'PATCH', body: fd });
+						} else {
+							res = await fetch('/api/admin/settings', {
+								method: 'PATCH',
+								headers: { 'Content-Type': 'application/json' },
+								body: JSON.stringify({
+									hero_title: settingsHeroTitle?.value || '',
+									hero_subtitle: settingsHeroSubtitle?.value || '',
+									hero_image_url: heroUrlVal,
+									hero_image_alt: settingsHeroAlt?.value || '',
+									about_items: aboutItems,
+								}),
+							});
+						}
+
+						const data = await res.json().catch(() => ({}));
+						if (!res.ok || !data.settings) {
+							throw new Error(data.error || 'Gagal menyimpan pengaturan.');
+						}
+
+						if (data.settings.hero_image_url) {
+							if (settingsHeroUrl) settingsHeroUrl.value = data.settings.hero_image_url;
+							if (settingsHeroPreview) settingsHeroPreview.src = data.settings.hero_image_url;
+						}
+						if (settingsHeroFile) settingsHeroFile.value = '';
+						if (heroPreviewBlobUrl) {
+							URL.revokeObjectURL(heroPreviewBlobUrl);
+							heroPreviewBlobUrl = '';
+						}
+
+						if (settingsStatus) {
+							settingsStatus.dataset.error = 'false';
+							settingsStatus.textContent = 'Pengaturan beranda tersimpan.';
+						}
+					} catch (err) {
+						if (settingsStatus) {
+							settingsStatus.dataset.error = 'true';
+							settingsStatus.textContent = err?.message || 'Gagal menyimpan pengaturan.';
+						}
+					} finally {
+						if (settingsSubmit) settingsSubmit.disabled = false;
+					}
+				});
+
+				// Impor Sekali Klik 2 Catatan SMA Awal
+				const importSmaBtn = document.getElementById('import-sma-btn');
+				importSmaBtn?.addEventListener('click', async () => {
+					let defaults = [];
+					try {
+						defaults = JSON.parse(importSmaBtn.dataset.smaDefaults || '[]');
+					} catch {
+						defaults = [];
+					}
+					if (!defaults.length) return;
+
+					importSmaBtn.disabled = true;
+					setListStatus('Mengimpor 2 catatan SMA awal...');
+					let nextSort = eventsList ? eventsList.querySelectorAll('.admin-event-row').length : 0;
+					let imported = 0;
+
+					try {
+						for (const item of defaults) {
+							nextSort++;
+							const res = await fetch('/api/admin/events', {
+								method: 'POST',
+								headers: { 'Content-Type': 'application/json' },
+								body: JSON.stringify({
+									title: item.title,
+									slug: item.slug,
+									role_description: item.role_description,
+									summary: item.summary,
+									year: item.year,
+									category: 'sma',
+									sort_order: nextSort,
+								}),
+							});
+							const data = await res.json().catch(() => ({}));
+							if (!res.ok || !data.event) {
+								throw new Error(data.error || `Gagal mengimpor ${item.title}.`);
+							}
+							if (eventsList) {
+								eventsList.appendChild(createEventRow(data.event));
+							}
+							imported++;
+						}
+						sortRowsBySortOrder();
+						syncDependentEventLists();
+						importSmaBtn.remove();
+						setListStatus(`${imported} catatan SMA awal berhasil diimpor.`, false, 3000);
+					} catch (err) {
+						importSmaBtn.disabled = false;
+						setListStatus(err?.message || 'Gagal mengimpor catatan SMA.', true);
+					}
 				});
 			})();
 		</script>

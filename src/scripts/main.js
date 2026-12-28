@@ -73,6 +73,40 @@ const restoresState = navigationType === 'reload' || navigationType === 'back_fo
 
 const GALLERY_FILTER_KEY = 'porto-gallery-filter';
 const LOG_FILTER_KEY = 'porto-linimasa-filter';
+const VIEWED_KEYS_STORAGE = 'porto-viewed-keys';
+
+function trackView(key, label, category) {
+    if (!key) return;
+    let seen = [];
+    const raw = store.get(VIEWED_KEYS_STORAGE);
+    if (raw) {
+        try {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) seen = parsed;
+        } catch {
+            seen = [];
+        }
+    }
+    if (seen.includes(key)) return;
+    seen.push(key);
+    store.set(VIEWED_KEYS_STORAGE, JSON.stringify(seen));
+    try {
+        fetch('/api/views', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ key, label: label || key, category: category || 'page' }),
+            keepalive: true,
+        }).catch(() => {});
+    } catch {
+        // Ignore network errors for silent analytics
+    }
+}
+
+if (document.body.dataset.page === 'home') {
+    trackView('page:home', 'Beranda', 'page');
+} else if (document.body.dataset.page === 'galeri') {
+    trackView('page:galeri', 'Galeri Lengkap', 'page');
+}
 
 const galleryFilterButtons = Array.from(document.querySelectorAll('#gallery-filter .pill-btn'));
 const gallerySections = document.querySelectorAll('[data-event-section]');
@@ -111,6 +145,10 @@ function applyGalleryFilter(target, { restore = false, fromQuery = false } = {})
     });
     store.set(GALLERY_FILTER_KEY, target);
     if (restore) return;
+
+    if (target && target !== 'all') {
+        trackView(`event:${target}`, activeLabel || target, 'event');
+    }
 
     const videoText = videos ? ` dan ${videos} video` : '';
     announce(
