@@ -463,11 +463,13 @@ const supportsCrossDocVT =
     CSS.supports('view-transition-name', 'page-main');
 
 const isHome = document.body.dataset.page === 'home';
+const mobileDock = document.getElementById('mobile-dock');
+const mobileDockTopBtn = document.getElementById('mobile-dock-top');
 const dockLinks = document.querySelectorAll('.mobile-dock__link[data-dock]');
 const desktopNavLinks = document.querySelectorAll('.site-nav__icon-link[data-nav]');
 const desktopDock = document.getElementById('desktop-dock');
 const desktopDockLinks = document.querySelectorAll('.desktop-dock__link[data-dock-target]');
-const desktopDockTopBtn = document.getElementById('desktop-dock-top');
+const backToTopButtons = document.querySelectorAll('.js-back-to-top');
 
 function setActiveDock(key) {
     const dockTargetKey = key === 'home' ? 'top' : key;
@@ -482,7 +484,37 @@ function setActiveDock(key) {
     });
 }
 
-if (desktopDock) {
+backToTopButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+        if (isHome) setActiveDock('home');
+    });
+});
+
+function syncMobileDockTop() {
+    if (!mobileDockTopBtn) return;
+    const showTop = window.scrollY > 180;
+    mobileDockTopBtn.classList.toggle('is-visible', showTop);
+    mobileDockTopBtn.inert = !showTop;
+}
+
+if (mobileDockTopBtn) {
+    syncMobileDockTop();
+    let mobileTopRaf = 0;
+    window.addEventListener(
+        'scroll',
+        () => {
+            if (mobileTopRaf) return;
+            mobileTopRaf = requestAnimationFrame(() => {
+                mobileTopRaf = 0;
+                syncMobileDockTop();
+            });
+        },
+        { passive: true }
+    );
+}
+
+if (desktopDock || mobileDock) {
     const siteNavEl = document.querySelector('header.site-nav');
     const siteFooterEl = document.querySelector('footer.site-footer');
     let isNavVisible = siteNavEl ? siteNavEl.getBoundingClientRect().bottom > 0 : window.scrollY <= 120;
@@ -490,42 +522,50 @@ if (desktopDock) {
     let isLightboxOpen = Boolean(lightbox?.open);
 
     function updateDesktopDockVisibility() {
-        const shouldShow = !isNavVisible && !isFooterVisible && !isLightboxOpen;
-        desktopDock.classList.toggle('is-visible', shouldShow);
-        desktopDock.inert = !shouldShow;
+        if (desktopDock) {
+            const shouldShow = !isNavVisible && !isFooterVisible && !isLightboxOpen;
+            desktopDock.classList.toggle('is-visible', shouldShow);
+            desktopDock.inert = !shouldShow;
+        }
+        if (mobileDock) {
+            mobileDock.classList.toggle('is-hidden-lightbox', isLightboxOpen);
+            mobileDock.inert = isLightboxOpen;
+        }
     }
 
-    if ('IntersectionObserver' in window) {
-        if (siteNavEl) {
-            const navIO = new IntersectionObserver(
-                (entries) => {
-                    isNavVisible = entries.some((entry) => entry.isIntersecting);
+    if (desktopDock) {
+        if ('IntersectionObserver' in window) {
+            if (siteNavEl) {
+                const navIO = new IntersectionObserver(
+                    (entries) => {
+                        isNavVisible = entries.some((entry) => entry.isIntersecting);
+                        updateDesktopDockVisibility();
+                    },
+                    { threshold: 0 }
+                );
+                navIO.observe(siteNavEl);
+            }
+            if (siteFooterEl) {
+                const footerIO = new IntersectionObserver(
+                    (entries) => {
+                        isFooterVisible = entries.some((entry) => entry.isIntersecting);
+                        updateDesktopDockVisibility();
+                    },
+                    { threshold: 0 }
+                );
+                footerIO.observe(siteFooterEl);
+            }
+        } else {
+            window.addEventListener(
+                'scroll',
+                () => {
+                    isNavVisible = window.scrollY <= 120;
+                    isFooterVisible = siteFooterEl ? siteFooterEl.getBoundingClientRect().top < window.innerHeight : false;
                     updateDesktopDockVisibility();
                 },
-                { threshold: 0 }
+                { passive: true }
             );
-            navIO.observe(siteNavEl);
         }
-        if (siteFooterEl) {
-            const footerIO = new IntersectionObserver(
-                (entries) => {
-                    isFooterVisible = entries.some((entry) => entry.isIntersecting);
-                    updateDesktopDockVisibility();
-                },
-                { threshold: 0 }
-            );
-            footerIO.observe(siteFooterEl);
-        }
-    } else {
-        window.addEventListener(
-            'scroll',
-            () => {
-                isNavVisible = window.scrollY <= 120;
-                isFooterVisible = siteFooterEl ? siteFooterEl.getBoundingClientRect().top < window.innerHeight : false;
-                updateDesktopDockVisibility();
-            },
-            { passive: true }
-        );
     }
 
     if (lightbox) {
@@ -539,11 +579,6 @@ if (desktopDock) {
             updateDesktopDockVisibility();
         });
     }
-
-    desktopDockTopBtn?.addEventListener('click', () => {
-        window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-        if (isHome) setActiveDock('home');
-    });
 
     updateDesktopDockVisibility();
 }
