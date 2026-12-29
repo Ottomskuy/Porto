@@ -113,7 +113,7 @@ for (const item of mediaList) {
 			</div>
 		) : (
 			<div class="admin-stack">
-				<section class="well grained admin-card">
+				<section class="well grained admin-card" data-admin-panel="statistik">
 					<div class="admin-section-head">
 						<div>
 							<h1>Statistik Kunjungan</h1>
@@ -152,14 +152,11 @@ for (const item of mediaList) {
 					<p class="admin-status" id="stats-status" role="status" aria-live="polite"></p>
 				</section>
 
-				<details class="well grained admin-card admin-details">
-					<summary class="admin-details__summary">
-						<div>
-							<h2>Pengaturan Beranda (Hero & Tentang)</h2>
-							<p class="lead">Ubah foto hero, teks pembuka, dan daftar pendidikan/prestasi.</p>
-						</div>
-						<span class="admin-details__caret" aria-hidden="true">▾</span>
-					</summary>
+				<section class="well grained admin-card" data-admin-panel="beranda" hidden>
+					<div>
+						<h1>Pengaturan Beranda (Hero &amp; Tentang)</h1>
+						<p class="lead">Ubah foto hero, teks pembuka, dan daftar pendidikan/prestasi.</p>
+					</div>
 
 					<form class="admin-form" id="settings-form">
 						<div class="admin-hero-preview">
@@ -222,12 +219,12 @@ for (const item of mediaList) {
 							<button type="submit" class="btn btn--primary" id="settings-submit">Simpan Pengaturan</button>
 						</div>
 					</form>
-				</details>
+				</section>
 
-				<section class="well grained admin-card">
+				<section class="well grained admin-card" data-admin-panel="acara" hidden>
 					<div class="admin-section-head">
 						<div>
-							<h2>Kelola Acara &amp; Linimasa</h2>
+							<h1>Kelola Acara &amp; Linimasa</h1>
 							<p class="lead">Perubahan judul, tahun, peran, ringkasan, kategori, dan urutan langsung tampil di #linimasa beranda; baris yang punya foto otomatis tampil di /galeri.</p>
 						</div>
 						<div class="admin-row-actions">
@@ -368,45 +365,49 @@ for (const item of mediaList) {
 					</div>
 				</dialog>
 
-				<section class="well grained admin-card">
-					<div>
-						<h2>Upload Foto & Video</h2>
-						<p class="lead">Pilih satu atau banyak file, isi caption per item, lalu unggah. Gambar otomatis dikonversi ke WebP (maks. 1600px, kualitas 0.82).</p>
-					</div>
-
-					<form class="admin-form" id="upload-form">
-						<div class="admin-grid-2">
-							<div class="admin-field">
-								<label for="upload-event">Pilih acara</label>
-								<select class="admin-select" id="upload-event" required>
-									{events.map((ev) => (
-										<option value={ev.id}>{ev.title}</option>
-									))}
-								</select>
+				<div class="admin-panel-stack" data-admin-panel="media" hidden>
+					<details class="well grained admin-card admin-details admin-upload-collapse">
+						<summary class="admin-details__summary">
+							<div>
+								<h2>+ Upload Foto / Video</h2>
+								<p class="lead">Pilih satu atau banyak file, isi caption per item (opsional), otomatis dikonversi ke WebP maks. 1600px.</p>
 							</div>
-							<div class="admin-field">
-								<label for="upload-files">Pilih file (foto atau video MP4)</label>
-								<input class="admin-input" id="upload-files" type="file" accept="image/*,video/mp4" multiple />
+							<span class="admin-details__caret" aria-hidden="true">▾</span>
+						</summary>
+
+						<form class="admin-form" id="upload-form">
+							<div class="admin-grid-2">
+								<div class="admin-field">
+									<label for="upload-event">Pilih acara</label>
+									<select class="admin-select" id="upload-event" required>
+										{events.map((ev) => (
+											<option value={ev.id}>{ev.title}</option>
+										))}
+									</select>
+								</div>
+								<div class="admin-field">
+									<label for="upload-files">Pilih file (foto atau video MP4)</label>
+									<input class="admin-input" id="upload-files" type="file" accept="image/*,video/mp4" multiple />
+								</div>
 							</div>
-						</div>
 
-						<div class="admin-upload-queue" id="upload-queue" hidden></div>
+							<div class="admin-upload-queue" id="upload-queue" hidden></div>
 
-						<div class="admin-progress" id="upload-progress" hidden>
-							<div class="admin-progress__bar" id="upload-progress-bar"></div>
-						</div>
+							<div class="admin-progress" id="upload-progress" hidden>
+								<div class="admin-progress__bar" id="upload-progress-bar"></div>
+							</div>
 
-						<p class="admin-status" id="upload-status" role="status" aria-live="polite"></p>
-						<div class="admin-row-actions">
-							<button type="submit" class="btn btn--primary" id="upload-submit">Unggah media</button>
-							<button type="button" class="btn btn--secondary" id="upload-clear" hidden>Bersihkan antrean</button>
-						</div>
-					</form>
-				</section>
+							<p class="admin-status" id="upload-status" role="status" aria-live="polite"></p>
+							<div class="admin-row-actions">
+								<button type="submit" class="btn btn--primary" id="upload-submit">Unggah media</button>
+								<button type="button" class="btn btn--secondary" id="upload-clear" hidden>Bersihkan antrean</button>
+							</div>
+						</form>
+					</details>
 
-				<section class="well grained admin-card">
-					<div>
-						<h2>Daftar Media per Acara</h2>
+					<section class="well grained admin-card">
+						<div>
+							<h1>Daftar Media per Acara</h1>
 						<p class="lead">Saring berdasarkan acara atau sorotan, tarik ikon titik untuk mengubah urutan dalam acara yang sama, atau sunting detail media.</p>
 					</div>
 
@@ -502,6 +503,7 @@ for (const item of mediaList) {
 						})}
 					</div>
 				</section>
+				</div>
 
 				<dialog id="media-modal" class="admin-modal" aria-labelledby="media-modal-title">
 					<div class="admin-modal__head">
@@ -555,6 +557,58 @@ for (const item of mediaList) {
 						</form>
 					</div>
 				</dialog>
+
+				<nav class="admin-dock" id="admin-dock" aria-label="Navigasi Ruang Arsip" inert>
+					<button type="button" class="admin-dock__tab is-active" data-admin-tab="statistik" aria-label="Statistik" aria-pressed="true">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M18 20V10" />
+							<path d="M12 20V4" />
+							<path d="M6 20v-6" />
+						</svg>
+						<span class="admin-dock__label"><span>Statistik</span></span>
+					</button>
+					<button type="button" class="admin-dock__tab" data-admin-tab="beranda" aria-label="Beranda" aria-pressed="false">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M3 10.5L12 3l9 7.5" />
+							<path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
+						</svg>
+						<span class="admin-dock__label"><span>Beranda</span></span>
+					</button>
+					<button type="button" class="admin-dock__tab" data-admin-tab="acara" aria-label="Acara" aria-pressed="false">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M8 6h13M8 12h13M8 18h13" />
+							<circle cx="4" cy="6" r="1" />
+							<circle cx="4" cy="12" r="1" />
+							<circle cx="4" cy="18" r="1" />
+						</svg>
+						<span class="admin-dock__label"><span>Acara</span></span>
+					</button>
+					<button type="button" class="admin-dock__tab" data-admin-tab="media" aria-label="Media" aria-pressed="false">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<rect x="3" y="3" width="7" height="7" rx="1.5" />
+							<rect x="14" y="3" width="7" height="7" rx="1.5" />
+							<rect x="3" y="14" width="7" height="7" rx="1.5" />
+							<rect x="14" y="14" width="7" height="7" rx="1.5" />
+						</svg>
+						<span class="admin-dock__label"><span>Media</span></span>
+					</button>
+					<span class="admin-dock__divider" aria-hidden="true"></span>
+					<button type="button" class="admin-dock__action admin-dock__theme js-admin-theme-toggle" aria-pressed="false" aria-label="Ganti ke mode terang">
+						<svg class="admin-dock__moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+						</svg>
+						<svg class="admin-dock__sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<circle cx="12" cy="12" r="4" />
+							<path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+						</svg>
+					</button>
+					<button type="button" class="admin-dock__action admin-dock__top" id="admin-dock-top" aria-label="Kembali ke atas" inert>
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M12 19V5" />
+							<path d="M5 12l7-7 7 7" />
+						</svg>
+					</button>
+				</nav>
 			</div>
 		)}
 	</div>
@@ -603,6 +657,155 @@ for (const item of mediaList) {
 					await fetch('/api/auth/logout', { method: 'POST' });
 					window.location.reload();
 				});
+
+				// Admin Top Nav + Floating Bottom Dock & Tab Navigation
+				const ADMIN_TAB_KEY = 'admin-active-tab';
+				const VALID_ADMIN_TABS = new Set(['statistik', 'beranda', 'acara', 'media']);
+				const adminHeader = document.getElementById('admin-header') || document.querySelector('header.site-nav');
+				const adminDock = document.getElementById('admin-dock');
+				const allAdminTabButtons = Array.from(document.querySelectorAll('[data-admin-tab]'));
+				const adminPanels = Array.from(document.querySelectorAll('[data-admin-panel]'));
+				const adminDockTopBtn = document.getElementById('admin-dock-top');
+				const adminDockThemeBtn = document.querySelector('#admin-dock .js-admin-theme-toggle');
+				const topModeToggle = document.getElementById('admin-mode-toggle');
+				const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+				const mobileViewportMq = window.matchMedia('(max-width: 40rem)');
+
+				function setActiveTab(tabName, { scrollTop = true, animate = true } = {}) {
+					const target = VALID_ADMIN_TABS.has(tabName) ? tabName : 'statistik';
+					allAdminTabButtons.forEach((btn) => {
+						const active = btn.dataset.adminTab === target;
+						btn.classList.toggle('is-active', active);
+						btn.setAttribute('aria-pressed', String(active));
+					});
+					adminPanels.forEach((panel) => {
+						const show = panel.dataset.adminPanel === target;
+						panel.hidden = !show;
+						panel.classList.remove('is-entering');
+						if (show && animate && !reducedMotion()) {
+							requestAnimationFrame(() => panel.classList.add('is-entering'));
+						}
+					});
+					try {
+						window.sessionStorage.setItem(ADMIN_TAB_KEY, target);
+					} catch {}
+					if (scrollTop) {
+						window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
+					}
+				}
+
+				allAdminTabButtons.forEach((btn) => {
+					btn.addEventListener('click', () => {
+						setActiveTab(btn.dataset.adminTab || 'statistik', { scrollTop: true, animate: true });
+					});
+				});
+
+				let initialTab = 'statistik';
+				try {
+					const savedTab = window.sessionStorage.getItem(ADMIN_TAB_KEY);
+					if (savedTab && VALID_ADMIN_TABS.has(savedTab)) initialTab = savedTab;
+				} catch {}
+				setActiveTab(initialTab, { scrollTop: false, animate: false });
+
+				function syncAdminDockThemeState() {
+					if (!adminDockThemeBtn) return;
+					const isLight = document.documentElement.dataset.mode === 'light';
+					adminDockThemeBtn.setAttribute('aria-pressed', String(isLight));
+					adminDockThemeBtn.setAttribute('aria-label', isLight ? 'Ganti ke mode gelap' : 'Ganti ke mode terang');
+				}
+				syncAdminDockThemeState();
+
+				adminDockThemeBtn?.addEventListener('click', () => {
+					if (topModeToggle) {
+						topModeToggle.click();
+					} else {
+						const next = document.documentElement.dataset.mode === 'light' ? 'dark' : 'light';
+						document.documentElement.dataset.mode = next;
+						localStorage.setItem('porto-mode', next);
+						syncAdminDockThemeState();
+					}
+				});
+
+				const htmlModeObserver = new MutationObserver(syncAdminDockThemeState);
+				htmlModeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-mode'] });
+
+				const watchedModals = [
+					document.getElementById('event-modal'),
+					document.getElementById('media-modal'),
+				].filter(Boolean);
+
+				let isHeaderVisible = adminHeader ? adminHeader.getBoundingClientRect().bottom > 0 : window.scrollY <= 100;
+				let isAnyModalOpen = watchedModals.some((dlg) => Boolean(dlg.open));
+
+				function updateAdminDockVisibility() {
+					const isMobile = mobileViewportMq.matches;
+					if (adminDock) {
+						if (isMobile) {
+							adminDock.classList.remove('is-visible');
+							adminDock.classList.toggle('is-suppressed', isAnyModalOpen);
+							adminDock.inert = isAnyModalOpen;
+						} else {
+							const shouldShow = !isHeaderVisible && !isAnyModalOpen;
+							adminDock.classList.remove('is-suppressed');
+							adminDock.classList.toggle('is-visible', shouldShow);
+							adminDock.inert = !shouldShow;
+						}
+					}
+					if (adminDockTopBtn) {
+						const showTop = isMobile ? window.scrollY > 180 : !isHeaderVisible && !isAnyModalOpen;
+						adminDockTopBtn.classList.toggle('is-visible', showTop);
+						adminDockTopBtn.inert = !showTop;
+					}
+				}
+
+				if ('IntersectionObserver' in window && adminHeader) {
+					const headerIO = new IntersectionObserver(
+						(entries) => {
+							isHeaderVisible = entries.some((entry) => entry.isIntersecting);
+							updateAdminDockVisibility();
+						},
+						{ threshold: 0 }
+					);
+					headerIO.observe(adminHeader);
+				}
+
+				let adminScrollRaf = 0;
+				window.addEventListener(
+					'scroll',
+					() => {
+						if (adminScrollRaf) return;
+						adminScrollRaf = requestAnimationFrame(() => {
+							adminScrollRaf = 0;
+							if (!('IntersectionObserver' in window) || !adminHeader) {
+								isHeaderVisible = window.scrollY <= 100;
+							}
+							updateAdminDockVisibility();
+						});
+					},
+					{ passive: true }
+				);
+
+				if (mobileViewportMq.addEventListener) {
+					mobileViewportMq.addEventListener('change', updateAdminDockVisibility);
+				}
+
+				adminDockTopBtn?.addEventListener('click', () => {
+					window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
+				});
+
+				watchedModals.forEach((dlg) => {
+					const obs = new MutationObserver(() => {
+						isAnyModalOpen = watchedModals.some((m) => Boolean(m.open));
+						updateAdminDockVisibility();
+					});
+					obs.observe(dlg, { attributes: true, attributeFilter: ['open'] });
+					dlg.addEventListener('close', () => {
+						isAnyModalOpen = watchedModals.some((m) => Boolean(m.open));
+						updateAdminDockVisibility();
+					});
+				});
+
+				updateAdminDockVisibility();
 
 				const eventsList = document.getElementById('events-list');
 				const eventsListStatus = document.getElementById('events-list-status');
@@ -961,10 +1164,7 @@ for (const item of mediaList) {
 						if (evId && mediaFilterEvent) {
 							mediaFilterEvent.value = evId;
 							applyMediaFilters();
-							mediaFilterEvent.closest('section')?.scrollIntoView({
-								behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-								block: 'start',
-							});
+							setActiveTab('media', { scrollTop: true, animate: true });
 						}
 						return;
 					}
