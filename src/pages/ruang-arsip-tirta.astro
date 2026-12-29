@@ -227,8 +227,8 @@ for (const item of mediaList) {
 				<section class="well grained admin-card">
 					<div class="admin-section-head">
 						<div>
-							<h2>Kelola Acara</h2>
-							<p class="lead">Tarik ikon titik untuk mengubah urutan, atau tambah dan sunting acara.</p>
+							<h2>Kelola Acara &amp; Linimasa</h2>
+							<p class="lead">Perubahan judul, tahun, peran, ringkasan, kategori, dan urutan langsung tampil di #linimasa beranda; baris yang punya foto otomatis tampil di /galeri.</p>
 						</div>
 						<div class="admin-row-actions">
 							{!hasSmaEvents && (
@@ -245,53 +245,70 @@ for (const item of mediaList) {
 						</div>
 					</div>
 
+					<div class="pill-group" id="events-filter" role="group" aria-label="Filter kategori acara">
+						<button type="button" class="pill-btn is-active" data-event-cat="all" aria-pressed="true">Semua</button>
+						<button type="button" class="pill-btn" data-event-cat="kampus" aria-pressed="false">Kampus</button>
+						<button type="button" class="pill-btn" data-event-cat="sma" aria-pressed="false">SMA</button>
+					</div>
+
 					<p class="admin-status" id="events-list-status" role="status" aria-live="polite"></p>
 
 					<div class="admin-events-list" id="events-list">
-						{events.map((ev) => (
-							<div class="admin-event-row" data-event-id={ev.id}>
-								<div class="admin-event-main">
-									<button
-										type="button"
-										class="admin-drag-handle"
-										aria-label={`Geser urutan ${ev.title}`}
-										title="Tarik untuk mengubah urutan"
-									>
-										<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-											<circle cx="5.5" cy="3.5" r="1.35" />
-											<circle cx="10.5" cy="3.5" r="1.35" />
-											<circle cx="5.5" cy="8" r="1.35" />
-											<circle cx="10.5" cy="8" r="1.35" />
-											<circle cx="5.5" cy="12.5" r="1.35" />
-											<circle cx="10.5" cy="12.5" r="1.35" />
-										</svg>
-									</button>
-									<div class="admin-event-info">
-										<strong class="js-event-title">{ev.title}</strong>
-										<span class="js-event-meta">/{ev.slug} · urutan {ev.sort_order}</span>
+						{events.map((ev) => {
+							const cat = ev.category === 'sma' ? 'sma' : 'kampus';
+							return (
+								<div class="admin-event-row" data-event-id={ev.id} data-category={cat}>
+									<div class="admin-event-main">
+										<button
+											type="button"
+											class="admin-drag-handle"
+											aria-label={`Geser urutan ${ev.title}`}
+											title="Tarik untuk mengubah urutan"
+										>
+											<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+												<circle cx="5.5" cy="3.5" r="1.35" />
+												<circle cx="10.5" cy="3.5" r="1.35" />
+												<circle cx="5.5" cy="8" r="1.35" />
+												<circle cx="10.5" cy="8" r="1.35" />
+												<circle cx="5.5" cy="12.5" r="1.35" />
+												<circle cx="10.5" cy="12.5" r="1.35" />
+											</svg>
+										</button>
+										<div class="admin-event-info">
+											<div class="admin-event-title-row">
+												<strong class="js-event-title">{ev.title}</strong>
+												<span class:list={['admin-badge', 'js-event-badge', { 'admin-badge--sma': cat === 'sma' }]}>
+													{cat === 'sma' ? 'SMA' : 'Kampus'}
+												</span>
+											</div>
+											<span class="js-event-meta">/{ev.slug}{ev.year ? ` · ${ev.year}` : ''} · urutan {ev.sort_order}</span>
+										</div>
+									</div>
+									<div class="admin-row-actions">
+										<button type="button" class="pill-btn js-jump-event-media" data-id={ev.id}>
+											Media
+										</button>
+										<button
+											type="button"
+											class="pill-btn js-edit-event"
+											data-id={ev.id}
+											data-title={ev.title}
+											data-slug={ev.slug}
+											data-role={ev.role_description || ''}
+											data-category={cat}
+											data-year={ev.year ?? ''}
+											data-sort={ev.sort_order}
+											data-summary={ev.summary || ''}
+										>
+											Edit
+										</button>
+										<button type="button" class="pill-btn admin-btn-danger js-delete-event" data-id={ev.id} data-title={ev.title}>
+											Hapus
+										</button>
 									</div>
 								</div>
-								<div class="admin-row-actions">
-									<button
-										type="button"
-										class="pill-btn js-edit-event"
-										data-id={ev.id}
-										data-title={ev.title}
-										data-slug={ev.slug}
-										data-role={ev.role_description || ''}
-										data-category={ev.category || 'kampus'}
-										data-year={ev.year ?? ''}
-										data-sort={ev.sort_order}
-										data-summary={ev.summary || ''}
-									>
-										Edit
-									</button>
-									<button type="button" class="pill-btn admin-btn-danger js-delete-event" data-id={ev.id} data-title={ev.title}>
-										Hapus
-									</button>
-								</div>
-							</div>
-						))}
+							);
+						})}
 					</div>
 				</section>
 
@@ -455,7 +472,7 @@ for (const item of mediaList) {
 													) : (
 														<img class="admin-media-thumb" src={item.url} alt={item.caption || ev.title} loading="lazy" />
 													)}
-													<p class="admin-media-caption js-media-caption">{item.caption || 'Tanpa keterangan'}</p>
+													<p class="admin-media-caption js-media-caption">{item.caption || 'Tanpa caption'}</p>
 													<div class="admin-media-actions">
 														{item.media_type === 'image' && (
 															<button
@@ -638,21 +655,52 @@ for (const item of mediaList) {
 					}
 				}
 
+				const eventsFilterBtns = Array.from(document.querySelectorAll('#events-filter [data-event-cat]'));
+				let activeEventCategory = 'all';
+
+				function applyEventsCategoryFilter(cat) {
+					activeEventCategory = cat || 'all';
+					eventsFilterBtns.forEach((btn) => {
+						const active = btn.dataset.eventCat === activeEventCategory;
+						btn.classList.toggle('is-active', active);
+						btn.setAttribute('aria-pressed', String(active));
+					});
+					eventsList?.querySelectorAll('.admin-event-row').forEach((row) => {
+						const rowCat = row.dataset.category || 'kampus';
+						const show = activeEventCategory === 'all' || rowCat === activeEventCategory;
+						row.classList.toggle('is-hidden', !show);
+					});
+				}
+
+				eventsFilterBtns.forEach((btn) => {
+					btn.addEventListener('click', () => applyEventsCategoryFilter(btn.dataset.eventCat));
+				});
+
 				function setRowData(row, ev) {
+					const cat = ev.category === 'sma' ? 'sma' : 'kampus';
 					row.dataset.eventId = ev.id;
+					row.dataset.category = cat;
 					const handle = row.querySelector('.admin-drag-handle');
 					if (handle) handle.setAttribute('aria-label', `Geser urutan ${ev.title}`);
 					const titleEl = row.querySelector('.js-event-title');
 					if (titleEl) titleEl.textContent = ev.title;
+					const badgeEl = row.querySelector('.js-event-badge');
+					if (badgeEl) {
+						badgeEl.textContent = cat === 'sma' ? 'SMA' : 'Kampus';
+						badgeEl.classList.toggle('admin-badge--sma', cat === 'sma');
+					}
 					const metaEl = row.querySelector('.js-event-meta');
-					if (metaEl) metaEl.textContent = `/${ev.slug} · urutan ${ev.sort_order}`;
+					const yearPart = ev.year ? ` · ${ev.year}` : '';
+					if (metaEl) metaEl.textContent = `/${ev.slug}${yearPart} · urutan ${ev.sort_order}`;
+					const jumpBtn = row.querySelector('.js-jump-event-media');
+					if (jumpBtn) jumpBtn.dataset.id = ev.id;
 					const editBtn = row.querySelector('.js-edit-event');
 					if (editBtn) {
 						editBtn.dataset.id = ev.id;
 						editBtn.dataset.title = ev.title;
 						editBtn.dataset.slug = ev.slug;
 						editBtn.dataset.role = ev.role_description || '';
-						editBtn.dataset.category = ev.category === 'sma' ? 'sma' : 'kampus';
+						editBtn.dataset.category = cat;
 						editBtn.dataset.year = ev.year != null ? String(ev.year) : '';
 						editBtn.dataset.sort = String(ev.sort_order);
 						editBtn.dataset.summary = ev.summary || '';
@@ -662,6 +710,7 @@ for (const item of mediaList) {
 						delBtn.dataset.id = ev.id;
 						delBtn.dataset.title = ev.title;
 					}
+					row.classList.toggle('is-hidden', activeEventCategory !== 'all' && cat !== activeEventCategory);
 				}
 
 				function createEventRow(ev) {
@@ -681,11 +730,15 @@ for (const item of mediaList) {
 								</svg>
 							</button>
 							<div class="admin-event-info">
-								<strong class="js-event-title"></strong>
+								<div class="admin-event-title-row">
+									<strong class="js-event-title"></strong>
+									<span class="admin-badge js-event-badge"></span>
+								</div>
 								<span class="js-event-meta"></span>
 							</div>
 						</div>
 						<div class="admin-row-actions">
+							<button type="button" class="pill-btn js-jump-event-media">Media</button>
 							<button type="button" class="pill-btn js-edit-event">Edit</button>
 							<button type="button" class="pill-btn admin-btn-danger js-delete-event">Hapus</button>
 						</div>
@@ -902,6 +955,20 @@ for (const item of mediaList) {
 				});
 
 				eventsList?.addEventListener('click', async (e) => {
+					const jumpBtn = e.target.closest('.js-jump-event-media');
+					if (jumpBtn) {
+						const evId = jumpBtn.dataset.id || '';
+						if (evId && mediaFilterEvent) {
+							mediaFilterEvent.value = evId;
+							applyMediaFilters();
+							mediaFilterEvent.closest('section')?.scrollIntoView({
+								behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+								block: 'start',
+							});
+						}
+						return;
+					}
+
 					const editBtn = e.target.closest('.js-edit-event');
 					if (editBtn) {
 						openEditModal(editBtn);
@@ -943,9 +1010,10 @@ for (const item of mediaList) {
 						const nextOrder = orders ? orders[index] : index + 1;
 						const editBtn = row.querySelector('.js-edit-event');
 						const slug = editBtn?.dataset.slug || '';
+						const year = editBtn?.dataset.year || '';
 						if (editBtn) editBtn.dataset.sort = String(nextOrder);
 						const metaEl = row.querySelector('.js-event-meta');
-						if (metaEl) metaEl.textContent = `/${slug} · urutan ${nextOrder}`;
+						if (metaEl) metaEl.textContent = `/${slug}${year ? ` · ${year}` : ''} · urutan ${nextOrder}`;
 					});
 				}
 
@@ -1210,7 +1278,7 @@ for (const item of mediaList) {
 					const orderEl = card.querySelector('.js-media-order');
 					if (orderEl) orderEl.textContent = `#${sortOrder}`;
 					const captionEl = card.querySelector('.js-media-caption');
-					if (captionEl) captionEl.textContent = caption || 'Tanpa keterangan';
+					if (captionEl) captionEl.textContent = caption || 'Tanpa caption';
 
 					if (isVideo) {
 						const video = card.querySelector('video.admin-media-thumb');

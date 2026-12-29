@@ -62,13 +62,16 @@ const fallbackHighlights = [
 
 const highlights =
 	dbHighlights.length > 0
-		? dbHighlights.map((item) => ({
-				url: item.url,
-				caption: item.caption || item.events?.title || 'Dokumentasi kegiatan',
-				alt: item.caption || item.events?.title || 'Dokumentasi kegiatan',
-				width: item.width || 800,
-				height: item.height || 533,
-			}))
+		? dbHighlights.map((item) => {
+				const cleanCaption = (item.caption || '').trim();
+				return {
+					url: item.url,
+					caption: cleanCaption,
+					alt: cleanCaption || item.events?.title || 'Dokumentasi kegiatan',
+					width: item.width || 800,
+					height: item.height || 533,
+				};
+			})
 		: fallbackHighlights;
 
 const FALLBACK_KAMPUS_COPY: Record<string, { description: string; tag: string; yearLabel: string }> = {

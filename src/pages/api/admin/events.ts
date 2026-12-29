@@ -37,9 +37,9 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 		role_description: body.role_description ? String(body.role_description).trim() : null,
 		summary: body.summary ? String(body.summary).trim() : null,
 		event_date: body.event_date ? String(body.event_date).trim() : null,
-		year: body.year ? Number(body.year) : null,
+		year: body.year !== '' && body.year != null && Number.isFinite(Number(body.year)) ? Math.trunc(Number(body.year)) : null,
 		category: body.category === 'sma' ? 'sma' : 'kampus',
-		sort_order: Number.isFinite(Number(body.sort_order)) ? Number(body.sort_order) : 0,
+		sort_order: Number.isFinite(Number(body.sort_order)) ? Math.trunc(Number(body.sort_order)) : 0,
 	};
 
 	const { data, error } = await session.client
@@ -95,8 +95,16 @@ export const PATCH: APIRoute = async ({ request, cookies }) => {
 	if (!id) return json({ error: 'ID acara wajib diisi.' }, 400);
 
 	const updates: Record<string, unknown> = {};
-	if (body.title !== undefined) updates.title = String(body.title).trim();
-	if (body.slug !== undefined) updates.slug = slugify(String(body.slug));
+	if (body.title !== undefined) {
+		const nextTitle = String(body.title).trim();
+		if (!nextTitle) return json({ error: 'Judul acara tidak boleh kosong.' }, 400);
+		updates.title = nextTitle;
+	}
+	if (body.slug !== undefined) {
+		const nextSlug = slugify(String(body.slug));
+		if (!nextSlug) return json({ error: 'Slug acara tidak boleh kosong.' }, 400);
+		updates.slug = nextSlug;
+	}
 	if (body.role_description !== undefined) {
 		updates.role_description = body.role_description ? String(body.role_description).trim() : null;
 	}
@@ -107,13 +115,16 @@ export const PATCH: APIRoute = async ({ request, cookies }) => {
 		updates.event_date = body.event_date ? String(body.event_date).trim() : null;
 	}
 	if (body.year !== undefined) {
-		updates.year = body.year ? Number(body.year) : null;
+		updates.year =
+			body.year !== '' && body.year != null && Number.isFinite(Number(body.year))
+				? Math.trunc(Number(body.year))
+				: null;
 	}
 	if (body.category !== undefined) {
 		updates.category = body.category === 'sma' ? 'sma' : 'kampus';
 	}
 	if (body.sort_order !== undefined && Number.isFinite(Number(body.sort_order))) {
-		updates.sort_order = Number(body.sort_order);
+		updates.sort_order = Math.trunc(Number(body.sort_order));
 	}
 
 	const { data, error } = await session.client

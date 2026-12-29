@@ -12,17 +12,19 @@ for (const item of allMedia) {
 	mediaByEvent.set(key, list);
 }
 
-const sections = events.map((ev) => {
-	const items = mediaByEvent.get(ev.id) || [];
-	const photoCount = items.filter((m) => m.media_type === 'image').length;
-	const videoCount = items.filter((m) => m.media_type === 'video').length;
-	const parts: string[] = [];
-	if (photoCount > 0) parts.push(`${photoCount} foto`);
-	if (videoCount > 0) parts.push(`${videoCount} video`);
-	const countLabel = parts.length > 0 ? `Dokumentasi ${parts.join(' dan ')}.` : 'Belum ada media.';
-	const summary = ev.role_description ? `${ev.role_description} ${countLabel}` : countLabel;
-	return { ...ev, items, summary };
-});
+const sections = events
+	.map((ev) => {
+		const items = mediaByEvent.get(ev.id) || [];
+		const photoCount = items.filter((m) => m.media_type === 'image').length;
+		const videoCount = items.filter((m) => m.media_type === 'video').length;
+		const parts: string[] = [];
+		if (photoCount > 0) parts.push(`${photoCount} foto`);
+		if (videoCount > 0) parts.push(`${videoCount} video`);
+		const countLabel = parts.length > 0 ? `Dokumentasi ${parts.join(' dan ')}.` : 'Belum ada media.';
+		const summary = ev.role_description ? `${ev.role_description} ${countLabel}` : countLabel;
+		return { ...ev, items, summary };
+	})
+	.filter((sec) => sec.items.length > 0);
 ---
 
 <BaseLayout
@@ -57,32 +59,33 @@ const sections = events.map((ev) => {
 								<p>{sec.summary}</p>
 							</div>
 							<div class="gallery-grid">
-								{sec.items.map((item, itemIdx) =>
-									item.media_type === 'video' ? (
+								{sec.items.map((item, itemIdx) => {
+									const cleanCaption = (item.caption || '').trim();
+									return item.media_type === 'video' ? (
 										<figure class="video-card">
 											<video controls preload="metadata" playsinline poster={item.poster_url || undefined}>
 												<source src={item.url} type="video/mp4" />
 											</video>
-											<figcaption>{item.caption || `${sec.title}, rekaman kegiatan.`}</figcaption>
+											{cleanCaption && <figcaption>{cleanCaption}</figcaption>}
 										</figure>
 									) : (
 										<button
 											type="button"
 											class="photo-card"
 											data-full={item.url}
-											data-caption={item.caption || sec.title}
+											data-caption={cleanCaption}
 										>
 											<img
 												src={item.url}
-												alt={item.caption || sec.title}
+												alt={cleanCaption || sec.title}
 												width={item.width || 800}
 												height={item.height || 533}
 												fetchpriority={secIdx === 0 && itemIdx === 0 ? 'high' : undefined}
 												loading={secIdx === 0 && itemIdx === 0 ? undefined : 'lazy'}
 											/>
 										</button>
-									)
-								)}
+									);
+								})}
 							</div>
 						</section>
 					))}

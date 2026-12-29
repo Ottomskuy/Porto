@@ -42,7 +42,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 	const { data: pubData } = session.client.storage.from('dokumentasi').getPublicUrl(storagePath);
 	const publicUrl = pubData.publicUrl;
 
-	const caption = String(form.get('caption') || '').trim() || null;
+	const caption = String(form.get('caption') ?? '').trim();
 	const width = Number(form.get('width')) || null;
 	const height = Number(form.get('height')) || null;
 	const isHighlight = !isVideo && String(form.get('is_highlight') || '') === 'true';
@@ -87,8 +87,7 @@ export const PATCH: APIRoute = async ({ request, cookies }) => {
 		const eventId = String(form.get('event_id') || '').trim();
 		if (form.has('event_id') && eventId) updates.event_id = eventId;
 		if (form.has('caption')) {
-			const c = String(form.get('caption') || '').trim();
-			updates.caption = c || null;
+			updates.caption = String(form.get('caption') ?? '').trim();
 		}
 		if (form.has('is_highlight')) {
 			updates.is_highlight = String(form.get('is_highlight') || '') === 'true';
@@ -173,7 +172,7 @@ export const PATCH: APIRoute = async ({ request, cookies }) => {
 
 	const updates: Record<string, unknown> = {};
 	if (body.is_highlight !== undefined) updates.is_highlight = Boolean(body.is_highlight);
-	if (body.caption !== undefined) updates.caption = body.caption ? String(body.caption).trim() : null;
+	if (body.caption !== undefined) updates.caption = String(body.caption ?? '').trim();
 	if (body.event_id !== undefined) {
 		const evId = String(body.event_id || '').trim();
 		if (evId) updates.event_id = evId;

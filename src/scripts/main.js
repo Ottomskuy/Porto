@@ -1,43 +1,48 @@
 document.documentElement.classList.add('js');
 
-const modeToggle = document.getElementById('mode-toggle');
-const modeLabel = modeToggle?.querySelector('[data-mode-label]');
+const themeToggleButtons = Array.from(document.querySelectorAll('.js-theme-toggle'));
 function syncModeButton() {
-    if (!modeToggle) return;
+    if (!themeToggleButtons.length) return;
     const isLight = document.documentElement.dataset.mode === 'light';
     const nextLabel = isLight ? 'Mode Gelap' : 'Mode Terang';
-    if (modeLabel) {
-        modeLabel.textContent = nextLabel;
-    } else {
-        modeToggle.textContent = nextLabel;
-    }
-    modeToggle.dataset.tooltip = nextLabel;
-    modeToggle.setAttribute('aria-pressed', String(isLight));
-    modeToggle.setAttribute('aria-label', isLight ? 'Ganti ke mode gelap' : 'Ganti ke mode terang');
+    const ariaText = isLight ? 'Ganti ke mode gelap' : 'Ganti ke mode terang';
+    themeToggleButtons.forEach((btn) => {
+        const label = btn.querySelector('[data-mode-label]');
+        if (label) {
+            label.textContent = nextLabel;
+        }
+        if (btn.hasAttribute('data-tooltip')) {
+            btn.dataset.tooltip = nextLabel;
+        }
+        btn.setAttribute('aria-pressed', String(isLight));
+        btn.setAttribute('aria-label', ariaText);
+    });
 }
 syncModeButton();
 
 let themeTransitionTimer;
-if (modeToggle) {
-    modeToggle.addEventListener('click', () => {
-        clearTimeout(themeTransitionTimer);
-        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (reduced) {
+function toggleThemeMode() {
+    clearTimeout(themeTransitionTimer);
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+        document.documentElement.classList.remove('theme-transition');
+    } else {
+        document.documentElement.classList.add('theme-transition');
+    }
+    const next = document.documentElement.dataset.mode === 'light' ? 'dark' : 'light';
+    document.documentElement.dataset.mode = next;
+    localStorage.setItem('porto-mode', next);
+    syncModeButton();
+    if (!reduced) {
+        themeTransitionTimer = setTimeout(() => {
             document.documentElement.classList.remove('theme-transition');
-        } else {
-            document.documentElement.classList.add('theme-transition');
-        }
-        const next = document.documentElement.dataset.mode === 'light' ? 'dark' : 'light';
-        document.documentElement.dataset.mode = next;
-        localStorage.setItem('porto-mode', next);
-        syncModeButton();
-        if (!reduced) {
-            themeTransitionTimer = setTimeout(() => {
-                document.documentElement.classList.remove('theme-transition');
-            }, 350);
-        }
-    });
+        }, 350);
+    }
 }
+
+themeToggleButtons.forEach((btn) => {
+    btn.addEventListener('click', toggleThemeMode);
+});
 
 const announcer = document.getElementById('live-status');
 let announceTimer;
@@ -287,7 +292,14 @@ function renderLightbox(index) {
     img.alt = card.querySelector('img')?.alt || '';
     lightboxMedia.replaceChildren(img);
     if (lightboxCaption) {
-        lightboxCaption.textContent = `${card.dataset.caption || ''} (${activePhotoIndex + 1} dari ${activeAlbumCards.length})`;
+        const captionText = (card.dataset.caption || '').trim();
+        if (captionText) {
+            lightboxCaption.hidden = false;
+            lightboxCaption.textContent = `${captionText} (${activePhotoIndex + 1} dari ${activeAlbumCards.length})`;
+        } else {
+            lightboxCaption.textContent = '';
+            lightboxCaption.hidden = true;
+        }
     }
 }
 
@@ -453,18 +465,91 @@ const supportsCrossDocVT =
 const isHome = document.body.dataset.page === 'home';
 const dockLinks = document.querySelectorAll('.mobile-dock__link[data-dock]');
 const desktopNavLinks = document.querySelectorAll('.site-nav__icon-link[data-nav]');
+const desktopDock = document.getElementById('desktop-dock');
+const desktopDockLinks = document.querySelectorAll('.desktop-dock__link[data-dock-target]');
+const desktopDockTopBtn = document.getElementById('desktop-dock-top');
 
 function setActiveDock(key) {
+    const dockTargetKey = key === 'home' ? 'top' : key;
     dockLinks.forEach((link) => {
         link.classList.toggle('is-active', link.dataset.dock === key);
     });
     desktopNavLinks.forEach((link) => {
         link.classList.toggle('is-active', link.dataset.nav === key);
     });
+    desktopDockLinks.forEach((link) => {
+        link.classList.toggle('is-active', link.dataset.dockTarget === dockTargetKey);
+    });
+}
+
+if (desktopDock) {
+    const siteNavEl = document.querySelector('header.site-nav');
+    const siteFooterEl = document.querySelector('footer.site-footer');
+    let isNavVisible = siteNavEl ? siteNavEl.getBoundingClientRect().bottom > 0 : window.scrollY <= 120;
+    let isFooterVisible = siteFooterEl ? siteFooterEl.getBoundingClientRect().top < window.innerHeight : false;
+    let isLightboxOpen = Boolean(lightbox?.open);
+
+    function updateDesktopDockVisibility() {
+        const shouldShow = !isNavVisible && !isFooterVisible && !isLightboxOpen;
+        desktopDock.classList.toggle('is-visible', shouldShow);
+        desktopDock.inert = !shouldShow;
+    }
+
+    if ('IntersectionObserver' in window) {
+        if (siteNavEl) {
+            const navIO = new IntersectionObserver(
+                (entries) => {
+                    isNavVisible = entries.some((entry) => entry.isIntersecting);
+                    updateDesktopDockVisibility();
+                },
+                { threshold: 0 }
+            );
+            navIO.observe(siteNavEl);
+        }
+        if (siteFooterEl) {
+            const footerIO = new IntersectionObserver(
+                (entries) => {
+                    isFooterVisible = entries.some((entry) => entry.isIntersecting);
+                    updateDesktopDockVisibility();
+                },
+                { threshold: 0 }
+            );
+            footerIO.observe(siteFooterEl);
+        }
+    } else {
+        window.addEventListener(
+            'scroll',
+            () => {
+                isNavVisible = window.scrollY <= 120;
+                isFooterVisible = siteFooterEl ? siteFooterEl.getBoundingClientRect().top < window.innerHeight : false;
+                updateDesktopDockVisibility();
+            },
+            { passive: true }
+        );
+    }
+
+    if (lightbox) {
+        const lbObserver = new MutationObserver(() => {
+            isLightboxOpen = Boolean(lightbox.open);
+            updateDesktopDockVisibility();
+        });
+        lbObserver.observe(lightbox, { attributes: true, attributeFilter: ['open'] });
+        lightbox.addEventListener('close', () => {
+            isLightboxOpen = false;
+            updateDesktopDockVisibility();
+        });
+    }
+
+    desktopDockTopBtn?.addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+        if (isHome) setActiveDock('home');
+    });
+
+    updateDesktopDockVisibility();
 }
 
 function syncDockByScroll() {
-    if (!isHome || (!dockLinks.length && !desktopNavLinks.length)) return;
+    if (!isHome || (!dockLinks.length && !desktopNavLinks.length && !desktopDockLinks.length)) return;
     const linimasaEl = document.getElementById('linimasa');
     const tentangEl = document.getElementById('tentang');
     const kontakEl = document.getElementById('kontak');
@@ -482,7 +567,7 @@ function syncDockByScroll() {
     }
 }
 
-if (dockLinks.length || desktopNavLinks.length) {
+if (dockLinks.length || desktopNavLinks.length || desktopDockLinks.length) {
     if (!isHome) {
         setActiveDock('galeri');
     } else if (initialHash === '#kontak') {

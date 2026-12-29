@@ -1064,6 +1064,129 @@ h3 {
     display: none;
 }
 
+.desktop-dock {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    position: fixed;
+    left: 50%;
+    bottom: 1.5rem;
+    z-index: var(--z-overlay, 1000);
+    width: max-content;
+    max-width: calc(100% - 2rem);
+    padding: 0.375rem;
+    border-radius: var(--radius-pill);
+    border: var(--rule-hair) solid var(--color-rule);
+    background: var(--surface-dock);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 12px 32px oklch(8% 0.01 60 / 0.28);
+    transform: translate(-50%, calc(100% + 2rem));
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 200ms var(--ease-out), opacity 200ms var(--ease-out);
+}
+
+:root[data-mode="light"] .desktop-dock {
+    box-shadow: 0 12px 28px oklch(17% 0.015 60 / 0.14);
+}
+
+.desktop-dock.is-visible {
+    transform: translate(-50%, 0);
+    opacity: 1;
+    pointer-events: auto;
+    transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1), opacity 300ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.desktop-dock__link,
+.desktop-dock__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 40px;
+    height: 40px;
+    padding: 0 0.625rem;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--color-ink-2);
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color var(--dur-short) var(--ease-out),
+        color var(--dur-short) var(--ease-out),
+        padding 260ms var(--ease-out);
+}
+
+.desktop-dock__link svg,
+.desktop-dock__btn svg {
+    flex-shrink: 0;
+}
+
+.desktop-dock__link:hover,
+.desktop-dock__btn:hover {
+    background: color-mix(in oklch, var(--color-ink) 8%, transparent);
+    color: var(--color-ink);
+}
+
+.desktop-dock__link:focus-visible,
+.desktop-dock__btn:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+}
+
+.desktop-dock__label {
+    display: grid;
+    grid-template-columns: 0fr;
+    opacity: 0;
+    margin-left: 0;
+    transition: grid-template-columns 260ms var(--ease-out),
+        opacity 220ms var(--ease-out),
+        margin-left 260ms var(--ease-out);
+}
+
+.desktop-dock__label > span {
+    overflow: hidden;
+    white-space: nowrap;
+    font: 500 var(--text-xs)/1 var(--font-body);
+}
+
+.desktop-dock__link.is-active {
+    padding-inline: 0.8rem;
+    background: color-mix(in oklch, var(--color-accent) 16%, transparent);
+    color: var(--color-accent);
+}
+
+:root[data-mode="light"] .desktop-dock__link.is-active {
+    background: color-mix(in oklch, var(--color-accent) 14%, transparent);
+    color: var(--color-accent-2);
+}
+
+.desktop-dock__link.is-active .desktop-dock__label {
+    grid-template-columns: 1fr;
+    opacity: 1;
+    margin-left: 0.45rem;
+}
+
+.desktop-dock__divider {
+    width: 1px;
+    height: 20px;
+    margin-inline: 0.25rem;
+    background: var(--color-rule);
+    flex-shrink: 0;
+}
+
+.desktop-dock__theme .desktop-dock__sun {
+    display: none;
+}
+
+:root[data-mode="light"] .desktop-dock__theme .desktop-dock__moon {
+    display: none;
+}
+
+:root[data-mode="light"] .desktop-dock__theme .desktop-dock__sun {
+    display: block;
+}
+
 .lightbox__caption {
     font: 500 var(--text-sm)/1.4 var(--font-body);
     color: var(--color-ink-2);
@@ -1311,6 +1434,10 @@ h3 {
         min-height: 44px;
     }
 
+    .desktop-dock {
+        display: none;
+    }
+
     .mobile-dock {
         display: flex;
         align-items: center;
@@ -1416,6 +1543,22 @@ h3 {
     html.theme-transition *::before,
     html.theme-transition *::after {
         transition: none !important;
+    }
+
+    .desktop-dock {
+        transform: translate(-50%, 0);
+        transition: opacity 150ms ease;
+    }
+
+    .desktop-dock.is-visible {
+        transform: translate(-50%, 0);
+        transition: opacity 150ms ease;
+    }
+
+    .desktop-dock__link,
+    .desktop-dock__btn,
+    .desktop-dock__label {
+        transition: none;
     }
 
     .btn,
