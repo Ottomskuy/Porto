@@ -113,17 +113,66 @@ const { title = 'Ruang Arsip · Admin', authenticated = false } = Astro.props;
 			}
 			sync();
 			let timer;
+			let activeWipeToken = 0;
+
+			function applyTheme(nextMode) {
+				document.documentElement.dataset.mode = nextMode;
+				localStorage.setItem('porto-mode', nextMode);
+				sync();
+			}
+
+			function clearWipeClasses() {
+				document.documentElement.classList.remove(
+					'theme-wipe-transition',
+					'theme-wipe--to-light',
+					'theme-wipe--to-dark'
+				);
+			}
+
 			toggle?.addEventListener('click', () => {
 				clearTimeout(timer);
+				const root = document.documentElement;
+				const nextMode = root.dataset.mode === 'light' ? 'dark' : 'light';
 				const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-				if (!reduced) document.documentElement.classList.add('theme-transition');
-				const next = document.documentElement.dataset.mode === 'light' ? 'dark' : 'light';
-				document.documentElement.dataset.mode = next;
-				localStorage.setItem('porto-mode', next);
-				sync();
-				if (!reduced) {
-					timer = setTimeout(() => document.documentElement.classList.remove('theme-transition'), 350);
+
+				if (reduced) {
+					root.classList.remove('theme-transition');
+					clearWipeClasses();
+					applyTheme(nextMode);
+					return;
 				}
+
+				if (typeof document.startViewTransition === 'function') {
+					root.classList.remove('theme-transition');
+					clearWipeClasses();
+					const wipeToken = ++activeWipeToken;
+					root.classList.add(
+						'theme-wipe-transition',
+						nextMode === 'light' ? 'theme-wipe--to-light' : 'theme-wipe--to-dark'
+					);
+					try {
+						const transition = document.startViewTransition(() => {
+							applyTheme(nextMode);
+						});
+						transition.ready?.catch(() => {});
+						transition.updateCallbackDone?.catch(() => {});
+						transition.finished
+							?.catch(() => {})
+							.finally(() => {
+								if (wipeToken === activeWipeToken) {
+									clearWipeClasses();
+								}
+							});
+					} catch {
+						clearWipeClasses();
+						applyTheme(nextMode);
+					}
+					return;
+				}
+
+				root.classList.add('theme-transition');
+				applyTheme(nextMode);
+				timer = setTimeout(() => root.classList.remove('theme-transition'), 350);
 			});
 		})();
 	</script>

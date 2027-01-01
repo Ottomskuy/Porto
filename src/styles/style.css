@@ -131,6 +131,74 @@ html.theme-transition *::after {
     transition-delay: 0ms !important;
 }
 
+html.theme-wipe-transition *,
+html.theme-wipe-transition *::before,
+html.theme-wipe-transition *::after {
+    view-transition-name: none !important;
+}
+
+html.theme-wipe-transition .hero__bg,
+html.theme-wipe-transition .hero__media img,
+html.theme-wipe-transition .photo-card img {
+    transition: none !important;
+}
+
+:root:not([data-mode="light"]) .hero__bg,
+:root:not([data-mode="light"]) .hero__media img,
+:root:not([data-mode="light"]) .photo-card img {
+    filter: brightness(0.88);
+}
+
+:root[data-mode="light"] .hero__bg,
+:root[data-mode="light"] .hero__media img,
+:root[data-mode="light"] .photo-card img {
+    filter: brightness(1);
+}
+
+html.theme-wipe-transition::view-transition-group(root) {
+    animation-duration: 0s;
+}
+
+html.theme-wipe-transition::view-transition-old(root),
+html.theme-wipe-transition::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+}
+
+html.theme-wipe-transition::view-transition-old(root) {
+    z-index: 1;
+}
+
+html.theme-wipe-transition::view-transition-new(root) {
+    z-index: 2;
+}
+
+html.theme-wipe-transition.theme-wipe--to-light::view-transition-new(root) {
+    animation: themeWipeToLight 560ms cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+html.theme-wipe-transition.theme-wipe--to-dark::view-transition-new(root) {
+    animation: themeWipeToDark 560ms cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+@keyframes themeWipeToLight {
+    from {
+        clip-path: polygon(100% 0%, 100% 0%, 100% 0%);
+    }
+    to {
+        clip-path: polygon(-105% 0%, 100% 0%, 100% 205%);
+    }
+}
+
+@keyframes themeWipeToDark {
+    from {
+        clip-path: polygon(0% 100%, 0% 100%, 0% 100%);
+    }
+    to {
+        clip-path: polygon(0% -105%, 0% 100%, 205% 100%);
+    }
+}
+
 .skip {
     position: absolute;
     left: var(--space-md);
@@ -1322,6 +1390,10 @@ h3 {
         display: none;
     }
 
+    .site-nav #mode-toggle {
+        display: none;
+    }
+
     .mode-toggle {
         flex-shrink: 0;
         min-height: 44px;
@@ -1643,8 +1715,10 @@ h3 {
     ::view-transition-old(page-main),
     ::view-transition-new(page-main),
     ::view-transition-old(mobile-dock),
-    ::view-transition-new(mobile-dock) {
-        animation: none;
+    ::view-transition-new(mobile-dock),
+    html.theme-wipe-transition::view-transition-old(root),
+    html.theme-wipe-transition::view-transition-new(root) {
+        animation: none !important;
     }
 
     html.theme-transition,

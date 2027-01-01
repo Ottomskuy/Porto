@@ -21,23 +21,68 @@ function syncModeButton() {
 syncModeButton();
 
 let themeTransitionTimer;
+let activeWipeToken = 0;
+
+function applyTheme(nextMode) {
+    document.documentElement.dataset.mode = nextMode;
+    localStorage.setItem('porto-mode', nextMode);
+    syncModeButton();
+}
+
+function clearThemeWipeClasses() {
+    document.documentElement.classList.remove(
+        'theme-wipe-transition',
+        'theme-wipe--to-light',
+        'theme-wipe--to-dark'
+    );
+}
+
 function toggleThemeMode() {
     clearTimeout(themeTransitionTimer);
+    const root = document.documentElement;
+    const nextMode = root.dataset.mode === 'light' ? 'dark' : 'light';
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
     if (reduced) {
-        document.documentElement.classList.remove('theme-transition');
-    } else {
-        document.documentElement.classList.add('theme-transition');
+        root.classList.remove('theme-transition');
+        clearThemeWipeClasses();
+        applyTheme(nextMode);
+        return;
     }
-    const next = document.documentElement.dataset.mode === 'light' ? 'dark' : 'light';
-    document.documentElement.dataset.mode = next;
-    localStorage.setItem('porto-mode', next);
-    syncModeButton();
-    if (!reduced) {
-        themeTransitionTimer = setTimeout(() => {
-            document.documentElement.classList.remove('theme-transition');
-        }, 350);
+
+    if (typeof document.startViewTransition === 'function') {
+        root.classList.remove('theme-transition');
+        clearThemeWipeClasses();
+        const wipeToken = ++activeWipeToken;
+        root.classList.add(
+            'theme-wipe-transition',
+            nextMode === 'light' ? 'theme-wipe--to-light' : 'theme-wipe--to-dark'
+        );
+        try {
+            const transition = document.startViewTransition(() => {
+                applyTheme(nextMode);
+            });
+            transition.ready?.catch(() => {});
+            transition.updateCallbackDone?.catch(() => {});
+            transition.finished
+                ?.catch(() => {})
+                .finally(() => {
+                    if (wipeToken === activeWipeToken) {
+                        clearThemeWipeClasses();
+                    }
+                });
+        } catch {
+            clearThemeWipeClasses();
+            applyTheme(nextMode);
+        }
+        return;
     }
+
+    root.classList.add('theme-transition');
+    applyTheme(nextMode);
+    themeTransitionTimer = setTimeout(() => {
+        root.classList.remove('theme-transition');
+    }, 350);
 }
 
 themeToggleButtons.forEach((btn) => {
