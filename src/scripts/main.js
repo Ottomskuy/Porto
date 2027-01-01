@@ -635,12 +635,15 @@ function syncDockByScroll() {
     if (!isHome || (!dockLinks.length && !desktopNavLinks.length && !desktopDockLinks.length)) return;
     const linimasaEl = document.getElementById('linimasa');
     const tentangEl = document.getElementById('tentang');
+    const aktivitasEl = document.getElementById('aktivitas');
     const kontakEl = document.getElementById('kontak');
     const nearBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 40;
     const threshold = window.innerHeight * 0.45;
 
     if (nearBottom || (kontakEl && kontakEl.getBoundingClientRect().top <= threshold)) {
         setActiveDock('kontak');
+    } else if (aktivitasEl && aktivitasEl.getBoundingClientRect().top <= threshold) {
+        setActiveDock('aktivitas');
     } else if (tentangEl && tentangEl.getBoundingClientRect().top <= threshold) {
         setActiveDock('tentang');
     } else if (linimasaEl && linimasaEl.getBoundingClientRect().top <= threshold) {
@@ -655,6 +658,8 @@ if (dockLinks.length || desktopNavLinks.length || desktopDockLinks.length) {
         setActiveDock('galeri');
     } else if (initialHash === '#kontak') {
         setActiveDock('kontak');
+    } else if (initialHash === '#aktivitas') {
+        setActiveDock('aktivitas');
     } else if (initialHash === '#tentang') {
         setActiveDock('tentang');
     } else if (initialHash === '#linimasa') {
@@ -719,6 +724,7 @@ document.querySelectorAll('a[href]').forEach((link) => {
                 e.preventDefault();
                 if (url.hash === '#linimasa') setActiveDock('linimasa');
                 if (url.hash === '#tentang') setActiveDock('tentang');
+                if (url.hash === '#aktivitas') setActiveDock('aktivitas');
                 if (url.hash === '#kontak') setActiveDock('kontak');
             }
             return;
@@ -1461,4 +1467,204 @@ document.querySelectorAll('[data-copy]').forEach((btn) => {
     }
 
     updateSpine();
+})();
+
+// GitHub Activity Section Hydration & Tooltip
+(() => {
+    const section = document.getElementById('aktivitas');
+    if (!section) return;
+
+    const totalEl = document.getElementById('gh-total');
+    const profileLinkEl = document.getElementById('gh-profile-link');
+    const profileNameEl = profileLinkEl?.querySelector('.gh-profile-name');
+    const cardEl = document.getElementById('gh-card');
+    const graphWrapEl = document.getElementById('gh-graph-wrap');
+    const monthsEl = document.getElementById('gh-months');
+    const gridEl = document.getElementById('gh-grid');
+    const tooltipEl = document.getElementById('gh-tooltip');
+    const fallbackUsername = (section.dataset.githubUsername || '').trim();
+
+    const MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const numFmt = new Intl.NumberFormat('id-ID');
+
+    function syncProfileLink(username) {
+        if (!profileLinkEl || !username) return;
+        profileLinkEl.href = `https://github.com/${encodeURIComponent(username)}`;
+        profileLinkEl.setAttribute('aria-label', `Profil GitHub ${username}`);
+        if (profileNameEl) {
+            profileNameEl.textContent = username;
+        }
+        profileLinkEl.hidden = false;
+    }
+
+    function formatDateId(isoDate) {
+        const parts = String(isoDate || '').split('-');
+        if (parts.length !== 3) return isoDate;
+        const year = Number(parts[0]);
+        const monthIdx = Number(parts[1]) - 1;
+        const day = Number(parts[2]);
+        if (!year || monthIdx < 0 || monthIdx > 11 || !day) return isoDate;
+        return `${day} ${MONTHS_ID[monthIdx]} ${year}`;
+    }
+
+    function showTooltip(cell) {
+        if (!tooltipEl || !cardEl || !cell?.dataset.date) return;
+        const count = Number(cell.dataset.count || 0);
+        const dateLabel = formatDateId(cell.dataset.date);
+        tooltipEl.textContent =
+            count > 0
+                ? `${numFmt.format(count)} kontribusi · ${dateLabel}`
+                : `Tidak ada kontribusi · ${dateLabel}`;
+        tooltipEl.hidden = false;
+
+        const cardRect = cardEl.getBoundingClientRect();
+        const cellRect = cell.getBoundingClientRect();
+        const tipWidth = tooltipEl.offsetWidth || 180;
+        const rawLeft = cellRect.left - cardRect.left + cellRect.width / 2;
+        const minLeft = tipWidth / 2 + 8;
+        const maxLeft = Math.max(minLeft, cardRect.width - tipWidth / 2 - 8);
+        const clampedLeft = Math.min(maxLeft, Math.max(minLeft, rawLeft));
+        const top = cellRect.top - cardRect.top;
+
+        tooltipEl.style.left = `${clampedLeft.toFixed(1)}px`;
+        tooltipEl.style.top = `${top.toFixed(1)}px`;
+    }
+
+    function hideTooltip() {
+        if (tooltipEl) tooltipEl.hidden = true;
+    }
+
+    function renderFallback(message, username) {
+        if (totalEl) totalEl.textContent = message;
+        if (username) syncProfileLink(username);
+        if (cardEl) {
+            const box = document.createElement('div');
+            box.className = 'gh-fallback';
+            const p = document.createElement('p');
+            p.textContent = message;
+            box.appendChild(p);
+            if (username) {
+                const a = document.createElement('a');
+                a.className = 'btn btn--secondary';
+                a.href = `https://github.com/${encodeURIComponent(username)}`;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                a.textContent = `Lihat profil ${username}`;
+                box.appendChild(a);
+            }
+            cardEl.replaceChildren(box);
+        }
+    }
+
+    function renderHeatmap(days) {
+        if (!gridEl || !monthsEl) return;
+        const frag = document.createDocumentFragment();
+        const monthFrag = document.createDocumentFragment();
+
+        if (!days.length) {
+            gridEl.replaceChildren();
+            monthsEl.replaceChildren();
+            return;
+        }
+
+        const firstDate = new Date(`${days[0].date}T00:00:00Z`);
+        const leadEmpty = Number.isFinite(firstDate.getTime()) ? firstDate.getUTCDay() : 0;
+        const weeks = Math.max(1, Math.ceil((leadEmpty + days.length) / 7));
+        if (graphWrapEl) {
+            graphWrapEl.style.setProperty('--gh-weeks', String(weeks));
+        }
+
+        for (let i = 0; i < leadEmpty; i++) {
+            const spacer = document.createElement('span');
+            spacer.className = 'gh-cell gh-cell--spacer';
+            spacer.setAttribute('aria-hidden', 'true');
+            frag.appendChild(spacer);
+        }
+
+        let lastMonth = -1;
+        let lastLabelWeek = -3;
+
+        days.forEach((day, idx) => {
+            const cellIndex = leadEmpty + idx;
+            const colIndex = Math.floor(cellIndex / 7);
+            const weekCol = colIndex + 1;
+            const parts = String(day.date || '').split('-');
+            const mIdx = Number(parts[1]) - 1;
+            if (mIdx >= 0 && mIdx <= 11 && mIdx !== lastMonth) {
+                if (weekCol - lastLabelWeek >= 3 && weekCol <= weeks - 2) {
+                    const label = document.createElement('span');
+                    label.className = 'gh-month';
+                    label.style.gridColumn = String(weekCol);
+                    label.textContent = MONTHS_ID[mIdx];
+                    monthFrag.appendChild(label);
+                    lastLabelWeek = weekCol;
+                }
+                lastMonth = mIdx;
+            }
+
+            const cell = document.createElement('span');
+            cell.className = 'gh-cell';
+            cell.tabIndex = 0;
+            cell.dataset.date = day.date;
+            cell.dataset.count = String(day.count);
+            cell.dataset.level = String(day.level);
+            const dateLabel = formatDateId(day.date);
+            cell.setAttribute(
+                'aria-label',
+                day.count > 0
+                    ? `${numFmt.format(day.count)} kontribusi pada ${dateLabel}`
+                    : `Tidak ada kontribusi pada ${dateLabel}`
+            );
+            frag.appendChild(cell);
+        });
+
+        monthsEl.replaceChildren(monthFrag);
+        gridEl.replaceChildren(frag);
+    }
+
+    if (gridEl) {
+        gridEl.addEventListener('pointerover', (e) => {
+            const cell = e.target instanceof Element ? e.target.closest('.gh-cell[data-date]') : null;
+            if (cell) showTooltip(cell);
+        });
+        gridEl.addEventListener('pointerleave', hideTooltip);
+        gridEl.addEventListener('focusin', (e) => {
+            const cell = e.target instanceof Element ? e.target.closest('.gh-cell[data-date]') : null;
+            if (cell) showTooltip(cell);
+        });
+        gridEl.addEventListener('focusout', hideTooltip);
+        gridEl.addEventListener('click', (e) => {
+            const cell = e.target instanceof Element ? e.target.closest('.gh-cell[data-date]') : null;
+            if (cell) showTooltip(cell);
+        });
+    }
+
+    window.addEventListener('scroll', hideTooltip, { passive: true });
+
+    fetch('/api/github-activity')
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+            if (!data || !data.ok) {
+                const user = data?.username || fallbackUsername;
+                const msg =
+                    data && data.configured === false
+                        ? 'Aktivitas GitHub belum dikonfigurasi.'
+                        : 'Aktivitas GitHub belum dapat dimuat saat ini.';
+                renderFallback(msg, user);
+                return;
+            }
+
+            if (totalEl) {
+                const total = Number(data.total) || 0;
+                totalEl.textContent = `${numFmt.format(total)} kontribusi dalam setahun terakhir`;
+            }
+            if (data.username) {
+                syncProfileLink(data.username);
+            }
+
+            renderHeatmap(Array.isArray(data.days) ? data.days : []);
+        })
+        .catch(() => {
+            renderFallback('Aktivitas GitHub belum dapat dimuat saat ini.', fallbackUsername);
+        });
 })();
