@@ -348,6 +348,8 @@ function renderLightbox(index) {
     }
 }
 
+let promoteSporeCursor = null;
+
 document.querySelectorAll('.photo-card').forEach((card) => {
     card.addEventListener('click', () => {
         if (!lightbox) return;
@@ -355,6 +357,7 @@ document.querySelectorAll('.photo-card').forEach((card) => {
         activeAlbumCards = panel ? Array.from(panel.querySelectorAll('.photo-card')) : [card];
         renderLightbox(activeAlbumCards.indexOf(card));
         lightbox.showModal();
+        promoteSporeCursor?.(true);
     });
 });
 
@@ -789,3 +792,673 @@ document.querySelectorAll('[data-copy]').forEach((btn) => {
         }, 2500);
     });
 });
+
+// Spore-Viewfinder Custom Cursor System
+(() => {
+    const cursorRoot = document.getElementById('spore-cursor');
+    const fxCanvas = document.getElementById('spore-cursor-fx');
+    if (!cursorRoot || !fxCanvas) return;
+
+    const coarseOrNarrowMq = window.matchMedia('(hover: none), (pointer: coarse), (max-width: 40rem)');
+    const reducedMotionMq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (coarseOrNarrowMq.matches || reducedMotionMq.matches) return;
+
+    const ctx = fxCanvas.getContext('2d');
+    const pinEl = cursorRoot.querySelector('.spore-cursor__pin');
+    const cornerEls = [
+        cursorRoot.querySelector('.spore-cursor__corner--tl'),
+        cursorRoot.querySelector('.spore-cursor__corner--tr'),
+        cursorRoot.querySelector('.spore-cursor__corner--bl'),
+        cursorRoot.querySelector('.spore-cursor__corner--br'),
+    ];
+    if (!ctx || !pinEl || cornerEls.some((el) => !el)) return;
+
+    const HOVER_SELECTOR = 'a[href], button:not(:disabled), .photo-card, .log-row--link, [role="button"]';
+    const CORNER_SIZE = 12;
+    const HALF_CORNER = CORNER_SIZE / 2;
+    const ORBIT_RADIUS = 15;
+    const ORBIT_SPEED_DEG = 35; // deg/s
+    const LERP_FACTOR = 0.18;
+    const BASE_PAD = 6;
+    const PRESS_TIGHTEN = 3;
+    const SPEED_THRESHOLD = 14;
+    const MAX_PARTICLES = 24;
+    const IDLE_PAUSE_MS = 1600;
+    const BASE_ANGLES = [
+        (-135 * Math.PI) / 180,
+        (-45 * Math.PI) / 180,
+        (135 * Math.PI) / 180,
+        (45 * Math.PI) / 180,
+    ];
+
+    let enabled = true;
+    let visible = false;
+    let isPressed = false;
+    let mouseX = -100;
+    let mouseY = -100;
+    let prevMouseX = -100;
+    let prevMouseY = -100;
+    let lastMoveTime = 0;
+
+    let hoveredEl = null;
+    let hoverRect = null;
+
+    let orbitDeg = 0;
+    let renderRotDeg = 0;
+    const corners = [
+        { x: -100, y: -100 },
+        { x: -100, y: -100 },
+        { x: -100, y: -100 },
+        { x: -100, y: -100 },
+    ];
+
+    const rings = [];
+    const spores = [];
+    const trail = [];
+
+    let rafId = 0;
+    let lastFrameTs = 0;
+    let canvasW = 0;
+    let canvasH = 0;
+    let dpr = 1;
+
+    function getPalette() {
+        const isLight = document.documentElement.dataset.mode === 'light';
+        return isLight
+            ? { ring1: '184, 107, 27', ring2: '201, 122, 36', ember: '184, 107, 27' }
+            : { ring1: '216, 140, 53', ring2: '226, 149, 72', ember: '226, 149, 72' };
+    }
+
+    function resizeCanvas() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvasW = window.innerWidth;
+        canvasH = window.innerHeight;
+        fxCanvas.width = Math.round(canvasW * dpr);
+        fxCanvas.height = Math.round(canvasH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resizeCanvas();
+
+    function isCursorRendered() {
+        if (cursorRoot.hasAttribute('popover')) {
+            try {
+                if (!cursorRoot.matches(':popover-open')) return false;
+            } catch {
+                return false;
+            }
+        }
+        return window.getComputedStyle(cursorRoot).display !== 'none';
+    }
+
+    function detachCursorPopover() {
+        if (cursorRoot.hasAttribute('popover')) {
+            if (typeof cursorRoot.hidePopover === 'function') {
+                try {
+                    if (cursorRoot.matches(':popover-open')) cursorRoot.hidePopover();
+                } catch {}
+            }
+            cursorRoot.removeAttribute('popover');
+        }
+    }
+
+    function attachCursorPopover(forceReopen = false) {
+        if (!enabled || typeof cursorRoot.showPopover !== 'function') {
+            detachCursorPopover();
+            return false;
+        }
+        try {
+            if (cursorRoot.getAttribute('popover') !== 'manual') {
+                cursorRoot.setAttribute('popover', 'manual');
+            }
+            const isOpen = cursorRoot.matches(':popover-open');
+            if (forceReopen && isOpen) {
+                cursorRoot.hidePopover();
+                cursorRoot.showPopover();
+            } else if (!isOpen) {
+                cursorRoot.showPopover();
+            }
+            return cursorRoot.matches(':popover-open');
+        } catch {
+            detachCursorPopover();
+            return false;
+        }
+    }
+
+    function syncNativeCursorHide() {
+        const shouldHideOsCursor = visible && isCursorRendered();
+        document.documentElement.classList.toggle('has-spore-cursor', shouldHideOsCursor);
+    }
+
+    function syncCursorForLightbox(forceReopen = false) {
+        if (!enabled) return;
+        const lbOpen = Boolean(lightbox && lightbox.open);
+        if (lbOpen) {
+            if (!visible) return;
+            const ok = attachCursorPopover(forceReopen);
+            if (!ok) {
+                cursorRoot.classList.remove('is-active', 'is-hover');
+                document.documentElement.classList.remove('has-spore-cursor');
+                return;
+            }
+            cursorRoot.classList.add('is-active');
+            syncNativeCursorHide();
+        } else {
+            detachCursorPopover();
+            if (visible) {
+                cursorRoot.classList.add('is-active');
+                syncNativeCursorHide();
+            }
+        }
+        if (visible) {
+            const elAtPoint = document.elementFromPoint(mouseX, mouseY);
+            const target = elAtPoint instanceof Element ? elAtPoint.closest(HOVER_SELECTOR) : null;
+            setHoverTarget(target);
+            startLoop();
+        }
+    }
+
+    promoteSporeCursor = (forceReopen = false) => {
+        syncCursorForLightbox(forceReopen);
+    };
+
+    function setHoverTarget(el) {
+        if (el && el.closest('[inert]')) {
+            el = null;
+        }
+        hoveredEl = el;
+        hoverRect = hoveredEl ? hoveredEl.getBoundingClientRect() : null;
+        cursorRoot.classList.toggle('is-hover', Boolean(hoveredEl));
+    }
+
+    function showCursor() {
+        if (!enabled) return;
+        const lbOpen = Boolean(lightbox && lightbox.open);
+        if (lbOpen) {
+            const ok = attachCursorPopover(false);
+            if (!ok) {
+                document.documentElement.classList.remove('has-spore-cursor');
+                return;
+            }
+        } else {
+            detachCursorPopover();
+        }
+        if (!isCursorRendered()) {
+            document.documentElement.classList.remove('has-spore-cursor');
+            return;
+        }
+        if (!visible) {
+            visible = true;
+            cursorRoot.classList.add('is-active');
+        }
+        syncNativeCursorHide();
+    }
+
+    function hideCursor() {
+        if (visible) {
+            visible = false;
+            cursorRoot.classList.remove('is-active', 'is-hover');
+            document.documentElement.classList.remove('has-spore-cursor');
+        }
+        detachCursorPopover();
+        isPressed = false;
+        hoveredEl = null;
+        hoverRect = null;
+        rings.length = 0;
+        spores.length = 0;
+        trail.length = 0;
+        ctx.clearRect(0, 0, canvasW, canvasH);
+        if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+        }
+    }
+
+    function startLoop() {
+        if (rafId || !visible || !enabled) return;
+        lastFrameTs = performance.now();
+        rafId = requestAnimationFrame(tick);
+    }
+
+    function spawnShutterBloom(x, y) {
+        const now = performance.now();
+        rings.push(
+            { x, y, start: now, duration: 260, r0: 8, r1: 34, width: 1.5, primary: true },
+            { x, y, start: now + 36, duration: 240, r0: 6, r1: 26, width: 1, primary: false }
+        );
+        const count = 7;
+        const baseAngle = Math.random() * Math.PI * 2;
+        for (let i = 0; i < count; i++) {
+            if (spores.length >= MAX_PARTICLES) spores.shift();
+            const angle = baseAngle + (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+            const dist = 16 + Math.random() * 16;
+            spores.push({
+                x,
+                y,
+                vx: Math.cos(angle) * dist,
+                vy: Math.sin(angle) * dist,
+                size: 1.2 + Math.random() * 1.1,
+                start: now,
+                duration: 240 + Math.random() * 60,
+            });
+        }
+    }
+
+    function emitLuminousTail(x, y, dx, dy, speed) {
+        const now = performance.now();
+        trail.push({ x, y, start: now, duration: 220 });
+        if (trail.length > 16) trail.shift();
+
+        const count = speed > 28 ? 2 : 1;
+        for (let i = 0; i < count; i++) {
+            if (spores.length >= MAX_PARTICLES) spores.shift();
+            spores.push({
+                x: x - dx * (0.2 + Math.random() * 0.4) + (Math.random() - 0.5) * 4,
+                y: y - dy * (0.2 + Math.random() * 0.4) + (Math.random() - 0.5) * 4,
+                vx: -dx * 0.18 + (Math.random() - 0.5) * 8,
+                vy: -dy * 0.18 + (Math.random() - 0.5) * 8,
+                size: 0.9 + Math.random() * 1.1,
+                start: now,
+                duration: 240 + Math.random() * 40,
+            });
+        }
+    }
+
+    function drawCanvas(now) {
+        ctx.clearRect(0, 0, canvasW, canvasH);
+        const palette = getPalette();
+
+        // Tapered warm-amber head-torch trail
+        for (let i = trail.length - 1; i >= 0; i--) {
+            if (now - trail[i].start >= trail[i].duration) {
+                trail.splice(i, 1);
+            }
+        }
+        if (trail.length > 1) {
+            ctx.lineCap = 'round';
+            for (let i = 1; i < trail.length; i++) {
+                const p0 = trail[i - 1];
+                const p1 = trail[i];
+                const life = 1 - (now - p1.start) / p1.duration;
+                if (life <= 0) continue;
+                const progress = i / trail.length;
+                ctx.beginPath();
+                ctx.moveTo(p0.x, p0.y);
+                ctx.lineTo(p1.x, p1.y);
+                ctx.strokeStyle = `rgba(${palette.ring2}, ${(life * progress * 0.42).toFixed(3)})`;
+                ctx.lineWidth = 0.8 + progress * 2.4;
+                ctx.stroke();
+            }
+        }
+
+        // Shutter Bloom concentric rings
+        for (let i = rings.length - 1; i >= 0; i--) {
+            const r = rings[i];
+            const elapsed = now - r.start;
+            if (elapsed < 0) continue;
+            const t = elapsed / r.duration;
+            if (t >= 1) {
+                rings.splice(i, 1);
+                continue;
+            }
+            const eased = 1 - Math.pow(1 - t, 3);
+            const radius = r.r0 + (r.r1 - r.r0) * eased;
+            const alpha = (1 - t) * (r.primary ? 0.8 : 0.55);
+            ctx.beginPath();
+            ctx.arc(r.x, r.y, radius, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(${r.primary ? palette.ring1 : palette.ring2}, ${alpha.toFixed(3)})`;
+            ctx.lineWidth = r.width;
+            ctx.stroke();
+        }
+
+        // Micro-spore dots & ember specks
+        for (let i = spores.length - 1; i >= 0; i--) {
+            const s = spores[i];
+            const t = (now - s.start) / s.duration;
+            if (t >= 1) {
+                spores.splice(i, 1);
+                continue;
+            }
+            const eased = 1 - Math.pow(1 - t, 3);
+            const px = s.x + s.vx * eased;
+            const py = s.y + s.vy * eased;
+            const alpha = (1 - t) * 0.85;
+            ctx.beginPath();
+            ctx.arc(px, py, s.size * (1 - t * 0.35), 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(${palette.ember}, ${alpha.toFixed(3)})`;
+            ctx.fill();
+        }
+    }
+
+    function tick(now) {
+        rafId = 0;
+        if (!visible || !enabled) return;
+
+        const dt = Math.min((now - lastFrameTs) / 1000, 0.05);
+        lastFrameTs = now;
+
+        const targetCoords = [];
+        let targetRot = 0;
+        let isOrbiting = false;
+
+        if (hoveredEl && hoveredEl.isConnected && hoverRect) {
+            const pad = isPressed ? BASE_PAD - PRESS_TIGHTEN : BASE_PAD;
+            targetCoords.push(
+                { x: hoverRect.left - pad, y: hoverRect.top - pad },
+                { x: hoverRect.right + pad - CORNER_SIZE, y: hoverRect.top - pad },
+                { x: hoverRect.left - pad, y: hoverRect.bottom + pad - CORNER_SIZE },
+                { x: hoverRect.right + pad - CORNER_SIZE, y: hoverRect.bottom + pad - CORNER_SIZE }
+            );
+            targetRot = 0;
+        } else {
+            isOrbiting = now - lastMoveTime < IDLE_PAUSE_MS;
+            if (isOrbiting) {
+                orbitDeg = (orbitDeg + ORBIT_SPEED_DEG * dt) % 360;
+            }
+            const rad = (orbitDeg * Math.PI) / 180;
+            const radius = isPressed ? ORBIT_RADIUS - 3 : ORBIT_RADIUS;
+            for (let i = 0; i < 4; i++) {
+                const a = BASE_ANGLES[i] + rad;
+                targetCoords.push({
+                    x: mouseX + Math.cos(a) * radius - HALF_CORNER,
+                    y: mouseY + Math.sin(a) * radius - HALF_CORNER,
+                });
+            }
+            targetRot = orbitDeg;
+        }
+
+        // Shortest-angle lerp for rotation
+        let rotDelta = ((targetRot - renderRotDeg + 540) % 360) - 180;
+        if (Math.abs(rotDelta) < 0.05) {
+            renderRotDeg = targetRot;
+            rotDelta = 0;
+        } else {
+            renderRotDeg += rotDelta * LERP_FACTOR;
+        }
+
+        let maxDelta = Math.abs(rotDelta);
+        for (let i = 0; i < 4; i++) {
+            const dx = targetCoords[i].x - corners[i].x;
+            const dy = targetCoords[i].y - corners[i].y;
+            if (Math.abs(dx) < 0.08 && Math.abs(dy) < 0.08) {
+                corners[i].x = targetCoords[i].x;
+                corners[i].y = targetCoords[i].y;
+            } else {
+                corners[i].x += dx * LERP_FACTOR;
+                corners[i].y += dy * LERP_FACTOR;
+                maxDelta = Math.max(maxDelta, Math.abs(dx), Math.abs(dy));
+            }
+            cornerEls[i].style.transform = `translate3d(${corners[i].x.toFixed(2)}px, ${corners[i].y.toFixed(2)}px, 0) rotate(${renderRotDeg.toFixed(2)}deg)`;
+        }
+
+        const hasFx = rings.length > 0 || spores.length > 0 || trail.length > 0;
+        if (hasFx) {
+            drawCanvas(now);
+        }
+
+        const stillHasFx = rings.length > 0 || spores.length > 0 || trail.length > 0;
+        if (stillHasFx || maxDelta >= 0.1 || isOrbiting) {
+            rafId = requestAnimationFrame(tick);
+        }
+    }
+
+    window.addEventListener(
+        'pointermove',
+        (e) => {
+            if (!enabled || e.pointerType !== 'mouse') return;
+            const x = e.clientX;
+            const y = e.clientY;
+            const wasHidden = !visible;
+
+            prevMouseX = wasHidden ? x : mouseX;
+            prevMouseY = wasHidden ? y : mouseY;
+            mouseX = x;
+            mouseY = y;
+            lastMoveTime = performance.now();
+
+            // Zero-lag direct tracking for The Spore Pin
+            pinEl.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+
+            if (wasHidden) {
+                const rad = (orbitDeg * Math.PI) / 180;
+                for (let i = 0; i < 4; i++) {
+                    const a = BASE_ANGLES[i] + rad;
+                    corners[i].x = x + Math.cos(a) * ORBIT_RADIUS - HALF_CORNER;
+                    corners[i].y = y + Math.sin(a) * ORBIT_RADIUS - HALF_CORNER;
+                    cornerEls[i].style.transform = `translate3d(${corners[i].x.toFixed(2)}px, ${corners[i].y.toFixed(2)}px, 0) rotate(${renderRotDeg.toFixed(2)}deg)`;
+                }
+                showCursor();
+            } else if (lightbox && lightbox.open) {
+                let openInTopLayer = false;
+                try {
+                    openInTopLayer = cursorRoot.matches(':popover-open');
+                } catch {}
+                if (!openInTopLayer) {
+                    syncCursorForLightbox(true);
+                }
+            }
+
+            const dx = x - prevMouseX;
+            const dy = y - prevMouseY;
+            const speed = Math.hypot(dx, dy);
+            if (!wasHidden && speed > SPEED_THRESHOLD) {
+                emitLuminousTail(x, y, dx, dy, speed);
+            }
+
+            const target = e.target instanceof Element ? e.target.closest(HOVER_SELECTOR) : null;
+            if (target !== hoveredEl) {
+                setHoverTarget(target);
+            } else if (hoveredEl) {
+                hoverRect = hoveredEl.getBoundingClientRect();
+            }
+
+            startLoop();
+        },
+        { passive: true }
+    );
+
+    window.addEventListener('pointerdown', (e) => {
+        if (!enabled || e.pointerType !== 'mouse') return;
+        isPressed = true;
+        mouseX = e.clientX;
+        mouseY = e.clientY;
+        lastMoveTime = performance.now();
+        pinEl.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0)`;
+        if (hoveredEl && hoveredEl.isConnected) {
+            hoverRect = hoveredEl.getBoundingClientRect();
+        }
+        showCursor();
+        spawnShutterBloom(mouseX, mouseY);
+        startLoop();
+    });
+
+    window.addEventListener('pointerup', (e) => {
+        if (e.pointerType !== 'mouse') return;
+        isPressed = false;
+        if (visible) startLoop();
+    });
+
+    window.addEventListener('pointercancel', () => {
+        isPressed = false;
+    });
+
+    window.addEventListener(
+        'scroll',
+        () => {
+            if (!visible || !enabled) return;
+            const elAtPoint = document.elementFromPoint(mouseX, mouseY);
+            const target = elAtPoint instanceof Element ? elAtPoint.closest(HOVER_SELECTOR) : null;
+            if (target !== hoveredEl) {
+                setHoverTarget(target);
+            } else if (hoveredEl) {
+                hoverRect = hoveredEl.getBoundingClientRect();
+            }
+            startLoop();
+        },
+        { passive: true }
+    );
+
+    window.addEventListener('resize', () => {
+        if (coarseOrNarrowMq.matches || reducedMotionMq.matches) {
+            enabled = false;
+            hideCursor();
+            return;
+        }
+        enabled = true;
+        resizeCanvas();
+        if (hoveredEl && hoveredEl.isConnected) {
+            hoverRect = hoveredEl.getBoundingClientRect();
+            startLoop();
+        }
+    });
+
+    document.addEventListener('pointerleave', (e) => {
+        if (e.pointerType === 'mouse' || !e.pointerType) hideCursor();
+    });
+
+    document.addEventListener('mouseout', (e) => {
+        if (!e.relatedTarget && !e.toElement) hideCursor();
+    });
+
+    window.addEventListener('blur', hideCursor);
+
+    if (lightbox) {
+        const cursorLbObserver = new MutationObserver(() => {
+            syncCursorForLightbox(Boolean(lightbox.open));
+        });
+        cursorLbObserver.observe(lightbox, { attributes: true, attributeFilter: ['open'] });
+        lightbox.addEventListener('close', () => {
+            syncCursorForLightbox(false);
+        });
+    }
+
+    const onGuardChange = () => {
+        if (coarseOrNarrowMq.matches || reducedMotionMq.matches) {
+            enabled = false;
+            hideCursor();
+        } else {
+            enabled = true;
+            resizeCanvas();
+        }
+    };
+    coarseOrNarrowMq.addEventListener?.('change', onGuardChange);
+    reducedMotionMq.addEventListener?.('change', onGuardChange);
+})();
+
+// Left Interactive Scrollbar (Spine)
+(() => {
+    const spineEl = document.getElementById('page-spine');
+    const thumbEl = document.getElementById('page-spine-thumb');
+    const trackEl = spineEl?.querySelector('.spine__track');
+    if (!spineEl || !thumbEl || !trackEl) return;
+
+    const MIN_THUMB_HEIGHT = 36;
+    let isDragging = false;
+    let dragPointerId = -1;
+    let pointerOffsetY = 0;
+    let spineRaf = 0;
+
+    function getMetrics() {
+        const scrollHeight = document.documentElement.scrollHeight;
+        const clientHeight = window.innerHeight;
+        const maxScroll = scrollHeight - clientHeight;
+        const trackHeight = trackEl.clientHeight;
+        const thumbHeight =
+            scrollHeight > 0 && trackHeight > 0
+                ? Math.max(MIN_THUMB_HEIGHT, Math.round((clientHeight / scrollHeight) * trackHeight))
+                : MIN_THUMB_HEIGHT;
+        const maxThumbY = Math.max(0, trackHeight - thumbHeight);
+        return { scrollHeight, clientHeight, maxScroll, trackHeight, thumbHeight, maxThumbY };
+    }
+
+    function updateSpine() {
+        const { maxScroll, trackHeight, thumbHeight, maxThumbY } = getMetrics();
+        if (maxScroll <= 2) {
+            spineEl.classList.add('is-hidden');
+            spineEl.setAttribute('aria-valuenow', '0');
+            return;
+        }
+        spineEl.classList.remove('is-hidden');
+        if (trackHeight <= 0) return;
+
+        const ratio = Math.min(1, Math.max(0, window.scrollY / maxScroll));
+        const thumbY = ratio * maxThumbY;
+        thumbEl.style.height = `${thumbHeight}px`;
+        thumbEl.style.transform = `translate3d(0, ${thumbY.toFixed(2)}px, 0)`;
+        spineEl.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
+    }
+
+    function scheduleSpineUpdate() {
+        if (spineRaf) return;
+        spineRaf = requestAnimationFrame(() => {
+            spineRaf = 0;
+            updateSpine();
+        });
+    }
+
+    function scrollToPointerY(clientY) {
+        const { maxScroll, maxThumbY } = getMetrics();
+        if (maxScroll <= 2) return;
+        const trackRect = trackEl.getBoundingClientRect();
+        const ratio = maxThumbY > 0 ? Math.min(1, Math.max(0, (clientY - trackRect.top - pointerOffsetY) / maxThumbY)) : 0;
+        window.scrollTo({ top: ratio * maxScroll, behavior: 'instant' });
+        updateSpine();
+    }
+
+    spineEl.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        const { maxScroll, trackHeight, thumbHeight } = getMetrics();
+        if (maxScroll <= 2 || trackHeight <= 0) return;
+
+        e.preventDefault();
+        isDragging = true;
+        dragPointerId = e.pointerId;
+        try {
+            spineEl.setPointerCapture(e.pointerId);
+        } catch {}
+        document.documentElement.classList.add('is-spine-dragging');
+
+        const grabbedThumb = e.target === thumbEl || thumbEl.contains(e.target);
+        if (grabbedThumb) {
+            const thumbRect = thumbEl.getBoundingClientRect();
+            pointerOffsetY = e.clientY - thumbRect.top;
+        } else {
+            pointerOffsetY = thumbHeight / 2;
+            scrollToPointerY(e.clientY);
+        }
+    });
+
+    spineEl.addEventListener('pointermove', (e) => {
+        if (!isDragging || e.pointerId !== dragPointerId) return;
+        scrollToPointerY(e.clientY);
+    });
+
+    function endDrag(e) {
+        if (!isDragging) return;
+        if (e && e.pointerId !== undefined && e.pointerId !== dragPointerId) return;
+        if (dragPointerId !== -1) {
+            try {
+                if (spineEl.hasPointerCapture(dragPointerId)) {
+                    spineEl.releasePointerCapture(dragPointerId);
+                }
+            } catch {}
+        }
+        isDragging = false;
+        dragPointerId = -1;
+        document.documentElement.classList.remove('is-spine-dragging');
+    }
+
+    spineEl.addEventListener('pointerup', endDrag);
+    spineEl.addEventListener('pointercancel', endDrag);
+    spineEl.addEventListener('lostpointercapture', endDrag);
+
+    window.addEventListener('scroll', scheduleSpineUpdate, { passive: true });
+    window.addEventListener('resize', scheduleSpineUpdate, { passive: true });
+    window.addEventListener('load', updateSpine);
+
+    if ('ResizeObserver' in window && document.body) {
+        const bodyResizeObserver = new ResizeObserver(scheduleSpineUpdate);
+        bodyResizeObserver.observe(document.body);
+    }
+
+    updateSpine();
+})();

@@ -68,7 +68,21 @@ const isGaleri = page === 'galeri';
 </head>
 <body data-page={page}>
 	<a class="skip" href="#main">Lewati ke konten</a>
-	<div class="spine" aria-hidden="true"></div>
+	<div
+		class="spine"
+		id="page-spine"
+		role="scrollbar"
+		aria-label="Gulir halaman"
+		aria-controls="main"
+		aria-orientation="vertical"
+		aria-valuemin="0"
+		aria-valuemax="100"
+		aria-valuenow="0"
+	>
+		<div class="spine__track">
+			<div class="spine__thumb" id="page-spine-thumb"></div>
+		</div>
+	</div>
 	<div class="visually-hidden" id="live-status" role="status" aria-live="polite" aria-atomic="true"></div>
 
 	<header class="site-nav">
@@ -287,15 +301,56 @@ const isGaleri = page === 'galeri';
 		<div class="lightbox__inner">
 			<div class="lightbox__bar">
 				<div class="lightbox__nav">
-					<button type="button" class="pill-btn" id="lightbox-prev" aria-label="Foto sebelumnya">Sebelumnya</button>
-					<button type="button" class="pill-btn" id="lightbox-next" aria-label="Foto berikutnya">Berikutnya</button>
+					<button type="button" class="pill-btn lightbox__icon-btn" id="lightbox-prev" aria-label="Foto sebelumnya">
+						<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M19 12H5" />
+							<path d="M12 19l-7-7 7-7" />
+						</svg>
+					</button>
+					<button type="button" class="pill-btn lightbox__icon-btn" id="lightbox-next" aria-label="Foto berikutnya">
+						<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M5 12h14" />
+							<path d="M12 5l7 7-7 7" />
+						</svg>
+					</button>
 				</div>
-				<button type="button" class="pill-btn lightbox__close" id="lightbox-close">Tutup</button>
+				<button type="button" class="pill-btn lightbox__icon-btn lightbox__close" id="lightbox-close" aria-label="Tutup pratinjau">
+					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<path d="M18 6L6 18" />
+						<path d="M6 6l12 12" />
+					</svg>
+				</button>
 			</div>
 			<div class="lightbox__media" id="lightbox-media"></div>
 			<p class="lightbox__caption" id="lightbox-caption" aria-live="polite" aria-atomic="true"></p>
 		</div>
 	</dialog>
+
+	<div class="spore-cursor" id="spore-cursor" aria-hidden="true">
+		<canvas class="spore-cursor__fx" id="spore-cursor-fx"></canvas>
+		<span class="spore-cursor__corner spore-cursor__corner--tl"></span>
+		<span class="spore-cursor__corner spore-cursor__corner--tr"></span>
+		<span class="spore-cursor__corner spore-cursor__corner--bl"></span>
+		<span class="spore-cursor__corner spore-cursor__corner--br"></span>
+		<svg class="spore-cursor__pin" width="32" height="32" viewBox="-6 -6 32 32" fill="none" aria-hidden="true">
+			<g class="spore-cursor__ticks" stroke="var(--spore-cursor-accent)" stroke-width="1" stroke-linecap="round" opacity="0.72">
+				<line x1="0" y1="-5" x2="0" y2="-3.1" />
+				<line x1="0" y1="3.1" x2="0" y2="5" />
+				<line x1="-5" y1="0" x2="-3.1" y2="0" />
+				<line x1="3.1" y1="0" x2="5" y2="0" />
+			</g>
+			<path
+				class="spore-cursor__needle"
+				d="M 0.5 0.5 L 18 8.2 L 10.6 10.6 L 8.2 18 Z"
+				fill="var(--spore-cursor-fill)"
+				stroke="var(--spore-cursor-stroke)"
+				stroke-width="var(--spore-cursor-stroke-w)"
+				stroke-linejoin="round"
+			/>
+			<circle class="spore-cursor__core-halo" cx="0" cy="0" r="2.7" fill="var(--spore-cursor-glow)" opacity="0.34" />
+			<circle class="spore-cursor__core" cx="0" cy="0" r="1.45" fill="var(--spore-cursor-accent)" />
+		</svg>
+	</div>
 
 	<script src="../scripts/main.js"></script>
 </body>

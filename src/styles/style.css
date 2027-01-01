@@ -38,6 +38,11 @@
     --backdrop-lightbox: oklch(8% 0.008 60 / 0.85);
     --z-overlay: 1000;
     --surface-dock: oklch(14% 0.01 60 / 0.84);
+    --spore-cursor-fill: #F4EFE6;
+    --spore-cursor-stroke: #13110E;
+    --spore-cursor-stroke-w: 1;
+    --spore-cursor-accent: #D88C35;
+    --spore-cursor-glow: #E29548;
 }
 
 :root[data-mode="light"] {
@@ -57,10 +62,24 @@
     --outline-photo: oklch(17% 0.015 60 / 0.12);
     --backdrop-lightbox: oklch(17% 0.015 60 / 0.72);
     --surface-dock: oklch(94% 0.02 85 / 0.86);
+    --spore-cursor-fill: #13110E;
+    --spore-cursor-stroke: #F4EFE6;
+    --spore-cursor-stroke-w: 1.25;
+    --spore-cursor-accent: #B86B1B;
+    --spore-cursor-glow: #C97A24;
 }
 
-html {
-    scrollbar-gutter: stable;
+html,
+body {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
 }
 
 @view-transition {
@@ -139,7 +158,11 @@ html.theme-wipe-transition *::after {
 
 html.theme-wipe-transition .hero__bg,
 html.theme-wipe-transition .hero__media img,
-html.theme-wipe-transition .photo-card img {
+html.theme-wipe-transition .photo-card img,
+html.theme-wipe-transition .spore-cursor,
+html.theme-wipe-transition .spore-cursor *,
+html.theme-wipe-transition .spine,
+html.theme-wipe-transition .spine * {
     transition: none !important;
 }
 
@@ -218,45 +241,72 @@ html.theme-wipe-transition.theme-wipe--to-dark::view-transition-new(root) {
     outline-offset: 2px;
 }
 
-/* Scroll Progress Spine */
+/* Left Interactive Scrollbar (Spine) */
 .spine {
     position: fixed;
-    top: var(--space-2xl);
-    bottom: var(--space-2xl);
-    left: max(var(--space-sm), 1.5vw);
-    width: 2px;
-    background: var(--color-rule);
-    z-index: var(--z-sticky);
+    top: 1.25rem;
+    bottom: 1.25rem;
+    left: 0;
+    width: 22px;
+    z-index: 900;
+    pointer-events: auto;
+    touch-action: none;
+    display: flex;
+    justify-content: flex-start;
+    padding-left: 6px;
+    opacity: 1;
+    cursor: pointer;
+    transition: opacity 180ms ease;
+}
+
+.spine.is-hidden {
+    opacity: 0;
     pointer-events: none;
 }
 
-.spine::after {
-    content: "";
+.spine__track {
+    position: relative;
+    width: 2px;
+    height: 100%;
+    border-radius: 999px;
+    background: color-mix(in oklch, var(--color-muted) 22%, transparent);
+    transition: width 160ms var(--ease-out), background-color 160ms var(--ease-out);
+}
+
+.spine__thumb {
     position: absolute;
-    inset: 0;
-    background: var(--color-ink);
-    transform-origin: top;
-    transform: scaleY(0);
+    top: 0;
+    left: 0;
+    width: 100%;
+    min-height: 36px;
+    border-radius: 999px;
+    background: var(--color-muted);
+    will-change: transform;
+    transition: background-color 160ms var(--ease-out);
+}
+
+.spine:hover .spine__track,
+html.is-spine-dragging .spine .spine__track {
+    width: 5px;
+}
+
+.spine:hover .spine__thumb,
+html.is-spine-dragging .spine .spine__thumb {
+    background: var(--color-accent);
+}
+
+html.is-spine-dragging .spine {
+    cursor: grabbing;
+}
+
+html.is-spine-dragging body {
+    user-select: none !important;
+    -webkit-user-select: none !important;
 }
 
 @media (max-width: 40rem) {
     .spine {
         display: none;
-    }
-}
-
-@supports (animation-timeline: scroll()) {
-    @media (prefers-reduced-motion: no-preference) and (min-width: 40rem) {
-        .spine::after {
-            animation: spineGrow linear both;
-            animation-timeline: scroll(root);
-        }
-
-        @keyframes spineGrow {
-            to {
-                transform: scaleY(1);
-            }
-        }
     }
 }
 
@@ -1116,6 +1166,22 @@ h3 {
     gap: var(--space-xs);
 }
 
+.lightbox__icon-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: var(--radius-pill);
+    display: inline-grid;
+    place-items: center;
+}
+
+.lightbox__icon-btn svg {
+    width: 20px;
+    height: 20px;
+}
+
 .lightbox__media {
     touch-action: pan-y;
 }
@@ -1581,20 +1647,21 @@ h3 {
     .lightbox__bar {
         order: 3;
         flex-wrap: nowrap;
+        justify-content: space-between;
+        gap: var(--space-sm);
     }
 
     .lightbox__nav {
-        flex: 1;
+        gap: var(--space-xs);
     }
 
-    .lightbox__nav .pill-btn {
-        flex: 1;
-        min-height: 44px;
-    }
-
-    .lightbox__close {
+    .lightbox__icon-btn {
+        width: 44px;
+        height: 44px;
         min-width: 44px;
         min-height: 44px;
+        padding: 0;
+        flex: 0 0 auto;
     }
 
     .desktop-dock {
@@ -1707,7 +1774,164 @@ h3 {
     }
 }
 
+/* Spore-Viewfinder Custom Cursor */
+.spore-cursor {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 160ms var(--ease-out);
+}
+
+#spore-cursor[popover] {
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    overflow: visible;
+    pointer-events: none;
+}
+
+#spore-cursor[popover]::backdrop {
+    display: none;
+}
+
+.spore-cursor.is-active {
+    opacity: 1;
+}
+
+.spore-cursor__fx {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.spore-cursor__pin {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 32px;
+    height: 32px;
+    margin: -6px 0 0 -6px;
+    pointer-events: none;
+    will-change: transform;
+    overflow: visible;
+    filter: drop-shadow(0 1px 2px oklch(8% 0.01 60 / 0.35));
+}
+
+.spore-cursor__corner {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 12px;
+    height: 12px;
+    border: 0 solid var(--spore-cursor-accent);
+    pointer-events: none;
+    will-change: transform;
+    opacity: 0.55;
+    transition: opacity 160ms var(--ease-out);
+}
+
+.spore-cursor__corner::after {
+    content: "";
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    border: 0 solid var(--spore-cursor-glow);
+    opacity: 0.38;
+}
+
+.spore-cursor__corner--tl {
+    border-top-width: 1.5px;
+    border-left-width: 1.5px;
+}
+
+.spore-cursor__corner--tl::after {
+    top: 2.5px;
+    left: 2.5px;
+    border-top-width: 1px;
+    border-left-width: 1px;
+}
+
+.spore-cursor__corner--tr {
+    border-top-width: 1.5px;
+    border-right-width: 1.5px;
+}
+
+.spore-cursor__corner--tr::after {
+    top: 2.5px;
+    right: 2.5px;
+    border-top-width: 1px;
+    border-right-width: 1px;
+}
+
+.spore-cursor__corner--bl {
+    border-bottom-width: 1.5px;
+    border-left-width: 1.5px;
+}
+
+.spore-cursor__corner--bl::after {
+    bottom: 2.5px;
+    left: 2.5px;
+    border-bottom-width: 1px;
+    border-left-width: 1px;
+}
+
+.spore-cursor__corner--br {
+    border-bottom-width: 1.5px;
+    border-right-width: 1.5px;
+}
+
+.spore-cursor__corner--br::after {
+    bottom: 2.5px;
+    right: 2.5px;
+    border-bottom-width: 1px;
+    border-right-width: 1px;
+}
+
+.spore-cursor.is-hover .spore-cursor__corner {
+    opacity: 1;
+}
+
+html.has-spore-cursor body,
+html.has-spore-cursor a,
+html.has-spore-cursor button,
+html.has-spore-cursor [role="button"],
+html.has-spore-cursor .photo-card,
+html.has-spore-cursor .spine,
+html.has-spore-cursor .spine *,
+html.has-spore-cursor dialog#lightbox,
+html.has-spore-cursor dialog#lightbox::backdrop,
+html.has-spore-cursor dialog#lightbox button,
+html.has-spore-cursor dialog#lightbox img {
+    cursor: none !important;
+}
+
+html.has-spore-cursor input,
+html.has-spore-cursor textarea,
+html.has-spore-cursor select {
+    cursor: auto !important;
+}
+
+@media (hover: none), (pointer: coarse), (max-width: 40rem) {
+    .spore-cursor {
+        display: none !important;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
+    .spore-cursor {
+        display: none !important;
+    }
+
     @view-transition {
         navigation: none;
     }
@@ -1740,7 +1964,10 @@ h3 {
 
     .desktop-dock__link,
     .desktop-dock__btn,
-    .desktop-dock__label {
+    .desktop-dock__label,
+    .spine,
+    .spine__track,
+    .spine__thumb {
         transition: none;
     }
 
